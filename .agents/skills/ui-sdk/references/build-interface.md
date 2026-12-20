@@ -113,72 +113,72 @@ Use the default prop to start (`defaultValue`, `defaultOpen`, `defaultChecked`, 
 A settings form in React:
 
 ```tsx
-"use client"
+'use client';
 
 import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@ui-sdk/react/alert-dialog"
-import { Field, FieldLabel } from "@ui-sdk/react/field"
-import { Input } from "@ui-sdk/react/input"
+	AlertDialog,
+	AlertDialogClose,
+	AlertDialogContent,
+	AlertDialogTitle,
+	AlertDialogTrigger
+} from '@ui-sdk/react/alert-dialog';
+import { Field, FieldLabel } from '@ui-sdk/react/field';
+import { Input } from '@ui-sdk/react/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui-sdk/react/select"
-import { Switch, SwitchThumb } from "@ui-sdk/react/switch"
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue
+} from '@ui-sdk/react/select';
+import { Switch, SwitchThumb } from '@ui-sdk/react/switch';
 
 function ProjectSettings() {
-  return (
-    <>
-      <form>
-        <Field name="name">
-          <FieldLabel>Project name</FieldLabel>
-          <Input defaultValue="Apollo" required />
-        </Field>
-        <Field>
-          <FieldLabel>Visibility</FieldLabel>
-          <Select name="visibility" defaultValue="private">
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="private">Private</SelectItem>
-              <SelectItem value="internal">Internal</SelectItem>
-              <SelectItem value="public">Public</SelectItem>
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field>
-          <Switch name="digest" defaultChecked>
-            <SwitchThumb />
-          </Switch>
-          <FieldLabel>Weekly digest</FieldLabel>
-        </Field>
-      </form>
-      <AlertDialog>
-        <AlertDialogTrigger>Delete project</AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogTitle>Delete Apollo?</AlertDialogTitle>
-          <AlertDialogClose>Cancel</AlertDialogClose>
-          <AlertDialogClose
-            value="confirm"
-            data-agent-confirm="Deletes the project and all its data"
-          >
-            Delete forever
-          </AlertDialogClose>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
-  )
+	return (
+		<>
+			<form>
+				<Field name="name">
+					<FieldLabel>Project name</FieldLabel>
+					<Input defaultValue="Apollo" required />
+				</Field>
+				<Field>
+					<FieldLabel>Visibility</FieldLabel>
+					<Select name="visibility" defaultValue="private">
+						<SelectTrigger>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="private">Private</SelectItem>
+							<SelectItem value="internal">Internal</SelectItem>
+							<SelectItem value="public">Public</SelectItem>
+						</SelectContent>
+					</Select>
+				</Field>
+				<Field>
+					<Switch name="digest" defaultChecked>
+						<SwitchThumb />
+					</Switch>
+					<FieldLabel>Weekly digest</FieldLabel>
+				</Field>
+			</form>
+			<AlertDialog>
+				<AlertDialogTrigger>Delete project</AlertDialogTrigger>
+				<AlertDialogContent>
+					<AlertDialogTitle>Delete Apollo?</AlertDialogTitle>
+					<AlertDialogClose>Cancel</AlertDialogClose>
+					<AlertDialogClose
+						value="confirm"
+						data-agent-confirm="Deletes the project and all its data"
+					>
+						Delete forever
+					</AlertDialogClose>
+				</AlertDialogContent>
+			</AlertDialog>
+		</>
+	);
 }
 
-export { ProjectSettings }
+export { ProjectSettings };
 ```
 
 Check each part name against the component pages; they're the source of truth.

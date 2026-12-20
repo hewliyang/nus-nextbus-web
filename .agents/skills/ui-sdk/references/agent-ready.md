@@ -52,14 +52,13 @@ Create the bridge once, in the browser, from the same package as the components:
 | Angular        | `import { createAgent } from "@ui-sdk/angular/agent"` |
 
 ```ts
-import { agentTools, createAgent, registerTools } from "@ui-sdk/react/agent"
+import { agentTools, createAgent, registerTools } from '@ui-sdk/react/agent';
 
 const agent = createAgent({
-  allow: (step, { signal }) =>
-    step.confirm ? askThePerson(step.confirm, { signal }) : true,
-})
+	allow: (step, { signal }) => (step.confirm ? askThePerson(step.confirm, { signal }) : true)
+});
 
-export { agent }
+export { agent };
 ```
 
 - `agent.snapshot()` lists the components, their state and their `actions`. `agent.act({ steps })` runs steps in order. `agent.query({ text, within, kind, closed, from })` finds components and list items: `closed: true` looks inside closed tabs and sections, and `from` pages through a long list.
@@ -73,45 +72,37 @@ export { agent }
 Write this test for every interface you build. It runs in jsdom with the framework's testing library, after the [jsdom stubs](testing.md#jsdom), since a Select opens to resolve an item by its label. This is React; the other frameworks render the same way their own tests do:
 
 ```tsx
-import { render, screen } from "@testing-library/react"
-import { createAgent } from "@ui-sdk/react/agent"
-import { expect, test } from "vitest"
-import { ProjectSettings } from "./project-settings"
+import { render, screen } from '@testing-library/react';
+import { createAgent } from '@ui-sdk/react/agent';
+import { expect, test } from 'vitest';
+import { ProjectSettings } from './project-settings';
 
-test("an agent can find and change every setting", async () => {
-  const agent = createAgent()
-  render(<ProjectSettings />)
+test('an agent can find and change every setting', async () => {
+	const agent = createAgent();
+	render(<ProjectSettings />);
 
-  const components = agent
-    .snapshot()
-    .filter(
-      (entry) =>
-        !entry.offPage &&
-        entry.component !== "more" &&
-        entry.component !== "closed"
-    )
-  for (const entry of components) {
-    expect(
-      entry.label,
-      `${entry.component} ${entry.ref} has no name`
-    ).toBeTruthy()
-  }
-  const labels = components.map((entry) => entry.label)
-  for (const label of ["Project name", "Visibility", "Weekly digest"]) {
-    expect(labels, `${label} is missing from the snapshot`).toContain(label)
-  }
+	const components = agent
+		.snapshot()
+		.filter(
+			(entry) => !entry.offPage && entry.component !== 'more' && entry.component !== 'closed'
+		);
+	for (const entry of components) {
+		expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+	}
+	const labels = components.map((entry) => entry.label);
+	for (const label of ['Project name', 'Visibility', 'Weekly digest']) {
+		expect(labels, `${label} is missing from the snapshot`).toContain(label);
+	}
 
-  const result = await agent.act({
-    steps: [
-      { ref: "Project name", action: "setValue", args: ["Atlas"] },
-      { ref: "Visibility", action: "setValue", args: ["Internal"] },
-    ],
-  })
-  expect(result.ok, result.error?.message).toBe(true)
-  expect(screen.getByLabelText<HTMLInputElement>("Project name").value).toBe(
-    "Atlas"
-  )
-})
+	const result = await agent.act({
+		steps: [
+			{ ref: 'Project name', action: 'setValue', args: ['Atlas'] },
+			{ ref: 'Visibility', action: 'setValue', args: ['Internal'] }
+		]
+	});
+	expect(result.ok, result.error?.message).toBe(true);
+	expect(screen.getByLabelText<HTMLInputElement>('Project name').value).toBe('Atlas');
+});
 ```
 
 - The entry with `component: "more"` comes last when the page has more than 100 components, and says how many `query` can find. When the page has closed tabs or accordion sections, an entry with `component: "closed"` follows it, with their names and no label.
@@ -121,17 +112,15 @@ test("an agent can find and change every setting", async () => {
 - For a `data-agent-confirm` control, give the file's one bridge an `allow` you can flip, and assert the step is refused, then runs:
 
   ```ts
-  let approve = false
-  const agent = createAgent({ allow: (step) => !step.confirm || approve })
+  let approve = false;
+  const agent = createAgent({ allow: (step) => !step.confirm || approve });
   const remove = {
-    steps: [
-      { ref: "Delete project", action: "press", args: ["Delete forever"] },
-    ],
-  }
+  	steps: [{ ref: 'Delete project', action: 'press', args: ['Delete forever'] }]
+  };
 
-  expect((await agent.act(remove)).ok).toBe(false)
-  approve = true
-  expect((await agent.act(remove)).ok).toBe(true)
+  expect((await agent.act(remove)).ok).toBe(false);
+  approve = true;
+  expect((await agent.act(remove)).ok).toBe(true);
   ```
 
 - A refused press closes the dialog it opened before `act` returns.

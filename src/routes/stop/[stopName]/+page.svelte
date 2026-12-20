@@ -247,8 +247,9 @@
 											>
 												{arr.value}
 											</span>
-											{#if arr.unit}<span class="text-xs font-medium text-muted">{arr.unit}</span
-												>{/if}
+											{#if arr.unit}<span class="text-xs font-medium text-muted">
+													{arr.unit}
+												</span>{/if}
 										</div>
 										<BusCapacityLabel
 											capacity={arrivalTime_capacity}
@@ -259,14 +260,13 @@
 
 									<div class="flex flex-col gap-1.5 border-l border-border pl-3">
 										<div class="flex items-baseline gap-1">
-											<span class="text-[0.625rem] font-medium text-muted"
-												>Next</span
-											>
+											<span class="text-[0.625rem] font-medium text-muted">Next</span>
 											<span class="text-lg font-semibold tabular-nums tracking-tight text-ink-soft">
 												{nxt.value}
 											</span>
-											{#if nxt.unit}<span class="text-xs font-medium text-muted">{nxt.unit}</span
-												>{/if}
+											{#if nxt.unit}<span class="text-xs font-medium text-muted">
+													{nxt.unit}
+												</span>{/if}
 										</div>
 										<BusCapacityLabel
 											capacity={nextArrivalTime_capacity}
@@ -281,9 +281,7 @@
 
 					{#if idleRoutes.length > 0}
 						<div class="space-y-2.5">
-							<h2 class="px-1 text-xs font-semibold text-muted">
-								Serves this stop · not running
-							</h2>
+							<h2 class="px-1 text-xs font-semibold text-muted">Serves this stop · not running</h2>
 							<ul class="flex flex-wrap gap-2">
 								{#each idleRoutes as name}
 									{@const label = isPublic(name) ? name.slice(4) : name}
@@ -294,8 +292,9 @@
 											>
 												<span
 													class="grid h-6 w-6 place-items-center rounded-full bg-surface-2 text-[0.6875rem]"
-													>{label}</span
 												>
+													{label}
+												</span>
 											</span>
 										{:else}
 											<a
@@ -305,8 +304,9 @@
 												<span
 													class="grid h-6 w-6 place-items-center rounded-full text-[0.6875rem]"
 													style="background: {routeColor(name)}; color: {routeTextColor(name)}"
-													>{label}</span
 												>
+													{label}
+												</span>
 												Route
 											</a>
 										{/if}

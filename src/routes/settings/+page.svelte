@@ -60,13 +60,13 @@
 	<h1 class="sr-only">Settings</h1>
 
 	<div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
-		<h2
-			class="border-b border-border px-3 py-2 text-[0.6875rem] font-semibold text-muted"
-		>
+		<h2 class="border-b border-border px-3 py-2 text-[0.6875rem] font-semibold text-muted">
 			Appearance
 		</h2>
 
-		<label class="flex min-h-10 cursor-pointer items-center justify-between gap-3 border-b border-border px-3 py-1.5">
+		<label
+			class="flex min-h-10 cursor-pointer items-center justify-between gap-3 border-b border-border px-3 py-1.5"
+		>
 			<span class="flex items-center gap-2.5 text-[0.875rem] font-medium text-ink">
 				<span class="text-muted"><Icon name={themeDark ? 'moon' : 'sun'} size={17} /></span>
 				Dark mode
@@ -107,7 +107,9 @@
 				</div>
 				<ul>
 					{#each sampleRows as r (r.route)}
-						<li class="flex min-h-10 items-center gap-2.5 border-b border-border px-3 py-1 last:border-0">
+						<li
+							class="flex min-h-10 items-center gap-2.5 border-b border-border px-3 py-1 last:border-0"
+						>
 							<span
 								class="grid h-6 min-w-[1.75rem] shrink-0 place-items-center rounded-md px-1 font-mono text-[0.6875rem] font-bold"
 								style="background: {routeColor(r.route)}; color: {routeTextColor(r.route)}"
@@ -131,9 +133,7 @@
 	</div>
 
 	<div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
-		<h2
-			class="border-b border-border px-3 py-2 text-[0.6875rem] font-semibold text-muted"
-		>
+		<h2 class="border-b border-border px-3 py-2 text-[0.6875rem] font-semibold text-muted">
 			Location
 		</h2>
 		<label class="flex min-h-10 cursor-pointer items-center justify-between gap-3 px-3 py-1.5">

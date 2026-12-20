@@ -107,7 +107,7 @@ export class StopTimingsState {
 			} finally {
 				this.#request = null;
 				inflight -= 1;
-				if (inflight === 0) for (const done of [...idleWaiters]) done();
+				if (inflight === 0) for (const done of idleWaiters) done();
 			}
 		})();
 		return this.#request;

@@ -26,17 +26,17 @@ Read https://ui-sdk.dev/web.md first: the web components docs in one file, for a
 Each component's page, like `node_modules/@ui-sdk/web/docs/components/input.md`, shows its tags and markup. `node_modules/@ui-sdk/web/custom-elements.json` lists every tag each entry defines, with its attributes and their types, properties, the controller's methods on `.api`, events, parts and data attributes. Search it for a tag, like `"tagName": "ui-input-group"`, before probing. To confirm what an entry defines, probe it:
 
 ```ts
-import "@ui-sdk/web/input"
-for (const tag of ["ui-input", "ui-input-group", "ui-input-clear"])
-  console.log(tag, !!customElements.get(tag))
+import '@ui-sdk/web/input';
+for (const tag of ['ui-input', 'ui-input-group', 'ui-input-clear'])
+	console.log(tag, !!customElements.get(tag));
 ```
 
 Parts that keep native behavior need the native element inside them. The console says which: `<ui-input> needs its native element inside it for "root"`. For example:
 
 ```html
 <ui-input-group>
-  <ui-input><input aria-label="Search" /></ui-input>
-  <ui-input-clear><button aria-label="Clear">×</button></ui-input-clear>
+	<ui-input><input aria-label="Search" /></ui-input>
+	<ui-input-clear><button aria-label="Clear">×</button></ui-input-clear>
 </ui-input-group>
 ```
 
@@ -46,15 +46,15 @@ Parts that keep native behavior need the native element inside them. The console
 
 ```ts
 createParts(clearableInput, {
-  root: {
-    tag: "ui-clearable-input",
-    display: "block",
-    // Read lazily: elements inside may upgrade after this one.
-    options: (el) => ({
-      input: () => el.querySelector<UiInputElement>("ui-input")?.api,
-    }),
-  },
-})
+	root: {
+		tag: 'ui-clearable-input',
+		display: 'block',
+		// Read lazily: elements inside may upgrade after this one.
+		options: (el) => ({
+			input: () => el.querySelector<UiInputElement>('ui-input')?.api
+		})
+	}
+});
 ```
 
 - Our elements expose their controller as `.api` and may not take a `controller` property, unlike their React components. If your primitive drives one of ours through a controller, take the controller as an option (a function, read when needed), so React can pass its own and web components can pass `.api`.
@@ -71,10 +71,10 @@ createParts(clearableInput, {
 Import the module that defines your elements in `beforeAll`, mount markup with `innerHTML`, and wait a tick before asserting, since parts register and sync after they connect. Dispatch real events with `bubbles: true`:
 
 ```ts
-const event = new KeyboardEvent("keydown", {
-  key: "Escape",
-  bubbles: true,
-  cancelable: true,
-})
-field.dispatchEvent(event)
+const event = new KeyboardEvent('keydown', {
+	key: 'Escape',
+	bubbles: true,
+	cancelable: true
+});
+field.dispatchEvent(event);
 ```

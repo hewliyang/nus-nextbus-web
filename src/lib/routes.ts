@@ -4,7 +4,7 @@ import { smoothLine, lodBucket } from '$lib/smooth';
 import type { RouteStop } from '$lib/types';
 
 // Road-following polylines, snapped to the road network offline by
-// scripts/fetch_route_shapes.py (re-run it when routes/stops change).
+// scripts/fetch_route_shapes.ts (re-run it when routes/stops change).
 const routeShapes = routeShapesJson as unknown as Record<string, [number, number][]>;
 
 const ROUTE_BG: Record<string, string> = {

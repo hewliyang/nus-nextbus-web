@@ -38,7 +38,7 @@ function segDist(p: Pt, a: Pt, b: Pt): number {
 /** Douglas–Peucker; `tol` is in lng/lat degrees. */
 export function simplify(points: Pt[], tol: number): Pt[] {
 	if (points.length <= 2) return points.slice();
-	const keep = new Array(points.length).fill(false);
+	const keep: boolean[] = Array.from({ length: points.length }, () => false);
 	keep[0] = keep[points.length - 1] = true;
 	const stack: [number, number][] = [[0, points.length - 1]];
 	while (stack.length) {

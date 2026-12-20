@@ -91,8 +91,9 @@
 						<span class="min-w-0 flex-1 truncate text-xs text-ink-soft">{routeTerminal(rt)}</span>
 						<span class="shrink-0 whitespace-nowrap text-right">
 							<span class="text-[0.875rem] font-semibold tabular-nums text-ink">{pair.value}</span>
-							{#if pair.unit}<span class="ml-1 text-[0.6875rem] font-medium text-muted">min</span
-								>{/if}
+							{#if pair.unit}<span class="ml-1 text-[0.6875rem] font-medium text-muted">
+									min
+								</span>{/if}
 						</span>
 					</a>
 				</li>

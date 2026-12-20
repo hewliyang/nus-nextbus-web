@@ -35,9 +35,9 @@
 			<span class="font-mono font-medium">
 				<a href="https://hewliyang.com" class="transition-colors hover:text-ink">hewliyang</a>
 				and
-				<a href="https://github.com/ianfromdover" class="transition-colors hover:text-ink"
-					>ianfromdover</a
-				>
+				<a href="https://github.com/ianfromdover" class="transition-colors hover:text-ink">
+					ianfromdover
+				</a>
 				· {new Date().getFullYear()}
 			</span>
 		</footer>

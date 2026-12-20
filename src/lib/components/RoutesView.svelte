@@ -105,8 +105,10 @@
 						{#if isCurrent}
 							<span
 								class="shrink-0 rounded-full px-2 py-0.5 text-[0.5625rem] font-semibold"
-								style="background: {color}; color: {routeTextColor(selected)}">Here</span
+								style="background: {color}; color: {routeTextColor(selected)}"
 							>
+								Here
+							</span>
 						{/if}
 						<span class="shrink-0 text-muted"><Icon name="chevron" size={15} /></span>
 					</a>
@@ -121,7 +123,9 @@
 				<table class="w-full whitespace-nowrap text-[0.8125rem]">
 					<thead>
 						<tr class="border-b border-border text-xs text-muted">
-							<th class="px-3.5 py-2 text-left font-semibold"><span class="sr-only">Service</span></th>
+							<th class="px-3.5 py-2 text-left font-semibold">
+								<span class="sr-only">Service</span>
+							</th>
 							<th class="px-2.5 py-2 text-right font-semibold">Weekdays</th>
 							<th class="px-2.5 py-2 text-right font-semibold">Sat</th>
 							<th class="px-2.5 py-2 text-right font-semibold">Sun & PH</th>
