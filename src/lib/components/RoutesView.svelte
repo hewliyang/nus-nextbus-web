@@ -27,8 +27,23 @@
 
 	let rowEls: HTMLElement[] = [];
 	$effect(() => {
-		if (currentIdx >= 0) rowEls[currentIdx]?.scrollIntoView({ block: 'center', inline: 'nearest' });
+		const row = currentIdx >= 0 ? rowEls[currentIdx] : undefined;
+		if (!row) return;
+		// scrollIntoView would also scroll every clipped ancestor (the full-bleed
+		// <main>), shoving the whole sheet up the screen. Scroll only the list.
+		const scroller = scrollParent(row);
+		if (!scroller) return;
+		const r = row.getBoundingClientRect();
+		const s = scroller.getBoundingClientRect();
+		scroller.scrollTop += r.top + r.height / 2 - (s.top + s.height / 2);
 	});
+
+	function scrollParent(el: HTMLElement): HTMLElement | null {
+		for (let p = el.parentElement; p; p = p.parentElement) {
+			if (/auto|scroll/.test(getComputedStyle(p).overflowY)) return p;
+		}
+		return null;
+	}
 
 	const footnote = $derived.by(() => {
 		if (!schedule) return '';
