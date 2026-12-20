@@ -21,12 +21,17 @@ function split(css: string): string[] {
 	let comment = false;
 	for (let i = 0; i < css.length; i++) {
 		if (comment) {
-			if (css[i] === '*' && css[i + 1] === '/') ((comment = false), i++);
+			if (css[i] === '*' && css[i + 1] === '/') {
+				comment = false;
+				i++;
+			}
 			continue;
 		}
 		const c = css[i];
-		if (c === '/' && css[i + 1] === '*') ((comment = true), i++);
-		else if (c === '{') depth++;
+		if (c === '/' && css[i + 1] === '*') {
+			comment = true;
+			i++;
+		} else if (c === '{') depth++;
 		else if (c === '}' && --depth === 0) {
 			out.push(css.slice(start, i + 1).trim());
 			start = i + 1;
