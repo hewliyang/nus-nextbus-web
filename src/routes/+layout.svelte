@@ -15,7 +15,7 @@
 </script>
 
 {#if isFullBleed}
-	<main class="relative mx-auto h-[100dvh] w-full overflow-hidden bg-bg">
+	<main class="relative mx-auto h-[100dvh] w-full overflow-clip bg-bg">
 		{@render children()}
 	</main>
 {:else}
