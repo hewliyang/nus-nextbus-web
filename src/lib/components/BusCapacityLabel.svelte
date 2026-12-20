@@ -28,14 +28,14 @@
 </script>
 
 {#if veh_plate && veh_plate !== '-'}
-	<div class="flex items-center gap-2">
+	<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
 		<Meter
 			value={hasLoad ? Math.round(progress) : 0}
 			min={0}
 			max={100}
 			aria-label="Bus occupancy"
 			getValueLabel={() => (hasLoad ? labels[status] : 'Capacity unknown')}
-			class="flex w-auto min-w-0 flex-row items-center gap-px rounded-full border border-border bg-surface-2 px-1.5 py-1 leading-none"
+			class="flex w-auto min-w-0 shrink-0 flex-row items-center gap-px rounded-full border border-border bg-surface-2 px-1.5 py-1 leading-none"
 		>
 			{#each [0, 1, 2] as i (i)}
 				<span style="color: {hasLoad && i < filledCount ? fillColor : 'var(--border-strong)'}">

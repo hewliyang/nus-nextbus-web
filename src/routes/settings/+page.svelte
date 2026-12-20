@@ -82,8 +82,8 @@
 		</label>
 
 		<div class="space-y-2.5 px-3 py-2.5">
-			<div class="flex items-center justify-between gap-3">
-				<span class="text-[0.875rem] font-medium text-ink">UI size</span>
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<span class="whitespace-nowrap text-[0.875rem] font-medium text-ink">UI size</span>
 				<div class="flex items-center gap-2">
 					<Button
 						onclick={() => setStep(uiStep - 1)}
