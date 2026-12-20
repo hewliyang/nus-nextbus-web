@@ -45,7 +45,6 @@ Read `node_modules/@ui-sdk/<framework>/docs/llms.txt` for the list, or https://u
 | Browse a hierarchy                                   | Tree                                                                     |
 | Pick from a grid, like seats                         | Your own component on `createGridFocus`                                  |
 | Drag to reorder a list, or cards between columns     | Your own component on `createReorder` or `createTransfer`                |
-| Show dated events in order, like an activity feed    | Timeline                                                                 |
 | Show a trace or request timings on a time axis       | Waterfall                                                                |
 | Page through results                                 | Pagination                                                               |
 | Page through slides                                  | Carousel                                                                 |
@@ -94,7 +93,7 @@ Use the default prop to start (`defaultValue`, `defaultOpen`, `defaultChecked`, 
 - Tailwind: `data-pressed:bg-neutral-100`. CSS: `[data-slot="select-trigger"][data-open]`.
 - Popups get `data-starting-style` before they enter and `data-ending-style` while they exit, and stay mounted until the exit finishes. Put exit styles on `data-ending-style`.
 - Popups expose `--anchor-width`, `--available-height` and `--transform-origin`.
-- `@import "@ui-sdk/core/layer.css";` goes at the top of the global stylesheet, so your styles win and server-rendered markup is right before it hydrates.
+- `@layer ui-sdk;` goes at the top of the global stylesheet so your styles win.
 
 ## 6. Framework rules
 

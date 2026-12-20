@@ -6,9 +6,7 @@ import { build, files, version } from '$service-worker';
 const worker = self as unknown as ServiceWorkerGlobalScope;
 const FILES = `cache${version}`;
 
-// logo.png (~1.2 MB) isn't used by the app; keep it out of the install-time precache
-// so every deploy doesn't push it to every client.
-const to_cache = build.concat(files.filter((f) => !f.endsWith('/logo.png')));
+const to_cache = build.concat(files);
 const staticAssets = new Set(to_cache);
 
 worker.addEventListener('install', (event) => {
@@ -16,9 +14,7 @@ worker.addEventListener('install', (event) => {
 		caches
 			.open(FILES)
 			.then((cache) => cache.addAll(to_cache))
-			.then(() => {
-				void worker.skipWaiting();
-			})
+			.then(() => worker.skipWaiting())
 	);
 });
 

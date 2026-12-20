@@ -2,8 +2,9 @@
 	"name": "nus-nextbus",
 	"version": "0.0.1",
 	"private": true,
+	"type": "module",
 	"scripts": {
-		"scrape": "vpx scripts/scrape.ts",
+		"scrape": "python scripts/scrape.py",
 		"dev": "vp dev",
 		"build": "vp build",
 		"preview": "vp preview",
@@ -11,31 +12,30 @@
 		"typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"test:unit": "vp test",
-		"lint": "vp lint",
-		"format": "vp fmt",
-		"format:check": "vp fmt --check"
+		"lint": "vp check",
+		"format": "vp fmt"
 	},
-	"devDependencies": {
-		"@sveltejs/adapter-auto": "^7.0.0",
-		"@sveltejs/kit": "^2.70.4",
-		"@sveltejs/vite-plugin-svelte": "^7.3.3",
-		"@types/node": "^22.20.8",
-		"autoprefixer": "^10.4.16",
-		"postcss": "^8.4.33",
-		"svelte": "^5.56.1",
-		"svelte-check": "^4.8.1",
-		"tailwindcss": "^3.4.1",
-		"tslib": "^2.6.2",
-		"typescript": "^5.3.3",
-		"vite": "catalog:",
-		"vite-plus": "catalog:"
-	},
-	"type": "module",
 	"dependencies": {
 		"@lucide/svelte": "^1.94.0",
 		"@ui-sdk/core": "0.1.0-beta.26",
 		"@ui-sdk/svelte": "0.1.0-beta.26",
 		"@upstash/redis": "^1.38.4",
 		"maplibre-gl": "^5.24.0"
-	}
+	},
+	"devDependencies": {
+		"@sveltejs/adapter-vercel": "^6.3.5",
+		"@sveltejs/kit": "^2.57.1",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"@tailwindcss/vite": "^4.3.5",
+		"svelte": "^5.59.1",
+		"svelte-check": "^4.7.8",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^5.9.3",
+		"vite": "catalog:",
+		"vite-plus": "catalog:"
+	},
+	"engines": {
+		"node": "22.x"
+	},
+	"packageManager": "pnpm@10.33.4"
 }

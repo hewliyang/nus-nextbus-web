@@ -4,6 +4,39 @@ import type { ActiveBus, BusStopTiming, Timing } from '$lib/types';
 
 export type StopResult = { etas: BusStopTiming; degraded: boolean };
 
+const CACHE_TTL_MS = 15_000;
+
+type CacheEntry<T> = { value: T; expires: number };
+
+function createTtlCache<T>(ttlMs: number) {
+	const store = new Map<string, CacheEntry<T>>();
+	const inflight = new Map<string, Promise<T>>();
+
+	return async (key: string, loader: () => Promise<T>): Promise<T> => {
+		const now = Date.now();
+		const hit = store.get(key);
+		if (hit && now < hit.expires) return hit.value;
+
+		const pending = inflight.get(key);
+		if (pending) return pending;
+
+		const req = loader()
+			.then((value) => {
+				store.set(key, { value, expires: Date.now() + ttlMs });
+				return value;
+			})
+			.finally(() => {
+				inflight.delete(key);
+			});
+
+		inflight.set(key, req);
+		return req;
+	};
+}
+
+const cachedBasicTimings = createTtlCache<StopResult>(CACHE_TTL_MS);
+const cachedActiveBuses = createTtlCache<ActiveBus[]>(CACHE_TTL_MS);
+
 function shuttleToTiming(shuttle: Shuttle): Timing {
 	const etas = shuttle._etas ?? [];
 	return {
@@ -19,57 +52,47 @@ function shuttleToTiming(shuttle: Shuttle): Timing {
 }
 
 export async function fetchBasicStopTimings(stop: string): Promise<StopResult> {
-	const result = await busProxy<ShuttleServiceData>('shuttle-service', { busstopname: stop });
-	if (!result?.shuttles)
-		throw new Error(`shuttle-service error: ${JSON.stringify(result).slice(0, 120)}`);
+	return cachedBasicTimings(stop, async () => {
+		const result = await busProxy<ShuttleServiceData>('shuttle-service', { busstopname: stop });
+		if (!result?.shuttles)
+			throw new Error(`shuttle-service error: ${JSON.stringify(result).slice(0, 120)}`);
 
-	return {
-		etas: {
-			lastUpdated: result.TimeStamp ?? new Date().toISOString(),
-			busStopName: result.name,
-			busStopCaption: result.caption,
-			timings: result.shuttles.map(shuttleToTiming)
-		},
-		degraded: false
-	};
+		return {
+			etas: {
+				lastUpdated: result.TimeStamp ?? new Date().toISOString(),
+				busStopName: result.name,
+				busStopCaption: result.caption,
+				timings: result.shuttles.map(shuttleToTiming)
+			},
+			degraded: false
+		};
+	});
 }
 
-// Home SSR and /api/stop both ask for the same few stops; share one upstream
-// round-trip per stop per CACHE_MS (and dedupe concurrent requests) per instance.
-const CACHE_MS = 10_000;
-const cache = new Map<string, { at: number; result: Promise<StopResult> }>();
-
-export function fetchStopTimings(stop: string): Promise<StopResult> {
-	const hit = cache.get(stop);
-	if (hit && Date.now() - hit.at < CACHE_MS) return hit.result;
-	const result = fetchStopTimingsUncached(stop);
-	cache.set(stop, { at: Date.now(), result });
-	result.catch(() => cache.delete(stop));
-	return result;
+async function fetchRouteActiveBuses(route: string): Promise<ActiveBus[]> {
+	return cachedActiveBuses(route, async () => {
+		const res = await busProxy<ActiveBusData>('active-bus', { route_code: route });
+		return (res.activebus ?? []).map((bus) => ({
+			route,
+			vehplate: bus.vehplate,
+			occupancy: bus.loadInfo.occupancy,
+			capacity: bus.loadInfo.capacity,
+			ridership: bus.loadInfo.ridership
+		}));
+	});
 }
 
-async function fetchStopTimingsUncached(stop: string): Promise<StopResult> {
+export async function fetchStopTimings(stop: string): Promise<StopResult> {
 	const basic = await fetchBasicStopTimings(stop);
-	const { etas } = basic;
+	const timings = basic.etas.timings.map((t) => ({ ...t }));
 	const routes = [
 		...new Set(
-			etas.timings.filter((timing) => !timing.name.startsWith('PUB')).map((timing) => timing.name)
+			timings.filter((timing) => !timing.name.startsWith('PUB')).map((timing) => timing.name)
 		)
 	];
-	const active = await Promise.all(
-		routes.map(async (route): Promise<ActiveBus[]> => {
-			const res = await busProxy<ActiveBusData>('active-bus', { route_code: route });
-			return (res.activebus ?? []).map((bus) => ({
-				route,
-				vehplate: bus.vehplate,
-				occupancy: bus.loadInfo.occupancy,
-				capacity: bus.loadInfo.capacity,
-				ridership: bus.loadInfo.ridership
-			}));
-		})
-	);
+	const active = await Promise.all(routes.map((route) => fetchRouteActiveBuses(route)));
 	const loads = new Map(active.flat().map((bus) => [bus.vehplate, bus]));
-	for (const timing of etas.timings) {
+	for (const timing of timings) {
 		const first = timing.arrivalTime_veh_plate && loads.get(timing.arrivalTime_veh_plate);
 		const next = timing.nextArrivalTime_veh_plate && loads.get(timing.nextArrivalTime_veh_plate);
 		if (first) {
@@ -82,5 +105,11 @@ async function fetchStopTimingsUncached(stop: string): Promise<StopResult> {
 		}
 	}
 
-	return { etas, degraded: false };
+	return {
+		etas: {
+			...basic.etas,
+			timings
+		},
+		degraded: false
+	};
 }

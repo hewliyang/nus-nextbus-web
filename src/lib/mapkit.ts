@@ -24,7 +24,7 @@ export function dimColor(): string {
 
 // `circle` layers can only draw circles, so rounded squares are baked to canvas icons.
 
-export interface SquareIcon {
+interface SquareIcon {
 	fill: string;
 	stroke: string;
 	strokeWidth?: number;
@@ -68,7 +68,7 @@ export function setSquareIcon(map: MlMap, name: string, opts: SquareIcon): void 
 }
 
 // Edge lengths matching the circle radii they replace.
-export const STOP_SIZE = { normal: 10, active: 16, nearby: 12 } as const;
+export const STOP_SIZE = { normal: 10, active: 16 } as const;
 
 // Lucide "bus-front" (24-unit grid); front-on reads better than side-on at badge size.
 const BUS_FRONT = [
