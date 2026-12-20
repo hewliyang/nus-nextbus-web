@@ -71,7 +71,7 @@ describe('route shapes', () => {
 		expect(simplify(line, 2)).toEqual([line[0], line[2], line[3]]);
 	});
 
-	it('rounds to 6 dp like Python round()', () => {
+	it('rounds to 6 dp on the exact binary value', () => {
 		expect(
 			toShape([
 				[103.1234565, 1.0000004],

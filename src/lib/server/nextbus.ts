@@ -1,14 +1,21 @@
 import { env } from '$env/dynamic/private';
 import { kv } from '$lib/server/kv';
 import type { UnivusResponse } from '$lib/server/fms-types';
+import {
+	normalizeAppVersion,
+	parsePlayStoreVersion,
+	PLAY_STORE_URL,
+	VERSION_PREFIX,
+	versionBuild
+} from '$lib/server/nextbus-version';
+
+export { normalizeAppVersion };
 
 const TOKEN_KEY = 'nextbus:esb-token';
 const USER_KEY = 'nextbus:esb-userid';
 const VERSION_KEY = 'nextbus:app-version';
 const REFRESH_SKEW_MS = 1000 * 60 * 60 * 6;
 const UPSTREAM_TIMEOUT_MS = 5_000;
-const PLAY_PACKAGE = 'sg.edu.nus.univus';
-const VERSION_PREFIX = 'univus_android_';
 
 type NextbusConfig = {
 	base: string;
@@ -29,26 +36,6 @@ function required(name: string): string {
 	const value = env[name];
 	if (!value) throw new Error(`Missing required env var ${name} (see .env.example)`);
 	return value;
-}
-
-/** uNivUS ESB expects `univus_android_{versionName}_{versionCode}` (build suffix required). */
-export function normalizeAppVersion(raw: string, build = ''): string {
-	const trimmed = raw.trim();
-	if (!trimmed) return trimmed;
-
-	const withoutPrefix = trimmed.startsWith(VERSION_PREFIX)
-		? trimmed.slice(VERSION_PREFIX.length)
-		: trimmed.replace(/^v/i, '');
-
-	// Already name_code.
-	const full = withoutPrefix.match(/^(\d+\.\d+\.\d+)_(\d+)$/);
-	if (full) return `${VERSION_PREFIX}${full[1]}_${full[2]}`;
-
-	const name = withoutPrefix.match(/^(\d+\.\d+\.\d+)$/)?.[1] ?? withoutPrefix;
-	// Upstream rejects bare `univus_android_{name}` and low versionCodes (<144 as of
-	// 2.60.8). When the build is unknown, use a high sentinel that the ESB accepts.
-	const buildPart = build.trim() || '999';
-	return `${VERSION_PREFIX}${name}_${buildPart}`;
 }
 
 function config(): NextbusConfig {
@@ -164,17 +151,12 @@ async function persistVersion(version: string): Promise<void> {
 
 /** Scrape Play Store for the live uNivUS versionName. */
 export async function fetchPlayStoreVersion(): Promise<string | null> {
-	const res = await fetch(
-		`https://play.google.com/store/apps/details?id=${PLAY_PACKAGE}&hl=en&gl=SG`,
-		{
-			headers: { 'User-Agent': 'Mozilla/5.0' },
-			signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
-		}
-	);
+	const res = await fetch(PLAY_STORE_URL, {
+		headers: { 'User-Agent': 'Mozilla/5.0' },
+		signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS)
+	});
 	if (!res.ok) return null;
-	const html = await res.text();
-	const match = html.match(/\[\[\["(\d+\.\d+\.\d+)"\]\]/);
-	return match?.[1] ?? null;
+	return parsePlayStoreVersion(await res.text());
 }
 
 async function bumpAppVersionFromPlay(): Promise<string> {
@@ -195,9 +177,7 @@ async function bumpAppVersionFromPlay(): Promise<string> {
 
 			// Keep an existing build suffix when only the name moved; normalizeAppVersion
 			// falls back to a high sentinel if none is known.
-			const current = config().appVersion;
-			const buildMatch = current.match(/_(\d+)$/);
-			const next = normalizeAppVersion(play, buildMatch?.[1]);
+			const next = normalizeAppVersion(play, versionBuild(config().appVersion));
 			config().appVersion = next;
 			await persistVersion(next);
 			return next;
