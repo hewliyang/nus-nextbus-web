@@ -24,7 +24,9 @@
 			{@render children()}
 		</main>
 
-		<footer class="mt-6 flex items-center justify-between py-4 text-xs text-muted">
+		<footer
+			class="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-4 text-xs text-muted"
+		>
 			<a
 				href="https://github.com/hewliyang/nus-betternextbus"
 				class="flex items-center gap-1.5 transition-colors hover:text-ink"

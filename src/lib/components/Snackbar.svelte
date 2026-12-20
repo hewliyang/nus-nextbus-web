@@ -15,7 +15,7 @@
 </script>
 
 <div
-	class="flex items-center gap-2.5 rounded-2xl border border-border bg-surface/95 px-3.5 py-2.5 shadow-card backdrop-blur-md"
+	class="flex flex-wrap items-center gap-x-2.5 gap-y-2 rounded-2xl border border-border bg-surface/95 px-3.5 py-2.5 shadow-card backdrop-blur-md"
 	role="status"
 >
 	{#if onClose}
@@ -30,11 +30,11 @@
 	<span class="shrink-0 text-accent {loading ? 'animate-spin' : ''}">
 		<Icon name={loading ? 'refresh' : icon} size={17} />
 	</span>
-	<p class="flex-1 text-[0.8125rem] font-medium leading-snug text-ink-soft">{message}</p>
+	<p class="min-w-[9rem] flex-1 text-[0.8125rem] font-medium leading-snug text-ink-soft">{message}</p>
 	{#if actionLabel}
 		<Button
 			onclick={onAction}
-			class="h-auto shrink-0 rounded-lg border-0 bg-accent px-3 py-1.5 text-[0.8125rem] font-semibold text-accent-fg transition-opacity hover:bg-accent hover:opacity-90"
+			class="ml-auto h-auto shrink-0 rounded-lg border-0 bg-accent px-3 py-1.5 text-[0.8125rem] font-semibold text-accent-fg transition-opacity hover:bg-accent hover:opacity-90"
 		>
 			{actionLabel}
 		</Button>

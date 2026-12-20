@@ -108,21 +108,24 @@
 			tabindex="0"
 		>
 			<section class="fade-up space-y-5">
-				<div class="flex items-start justify-between gap-3">
-					<div class="min-w-0">
+				<!-- At large UI sizes the buttons would squeeze the title to a word per line, so it drops below them. -->
+				<div class="@container grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
+					<div class="contents">
 						<a
 							href="/"
-							class="-ml-2 mb-1 inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-[0.8125rem] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
+							class="col-start-1 row-start-1 -ml-2 mb-1 inline-flex justify-self-start items-center gap-1 rounded-lg px-2 py-1.5 text-[0.8125rem] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink"
 						>
 							<Icon name="arrow-left" size={15} /> Stops
 						</a>
-						<h1 class="text-2xl font-semibold leading-tight tracking-tight text-ink">
+						<h1
+							class="col-start-1 row-start-2 text-2xl font-semibold leading-tight tracking-tight text-ink @max-[16rem]:col-span-2"
+						>
 							{busStopCaption}
 						</h1>
-						<p class="mt-1 flex items-center gap-1.5 text-xs text-muted">
+						<p class="col-span-2 row-start-3 mt-1 flex items-center gap-1.5 text-xs text-muted">
 							{#if loading}
 								<span
-									class="inline-block h-2 w-2 animate-pulse rounded-full bg-border-strong"
+									class="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-border-strong"
 									aria-hidden="true"
 								></span>
 								Loading live timings…
@@ -130,7 +133,7 @@
 								<Icon name="clock" size={13} /> Live timings unavailable
 							{:else}
 								<span
-									class="inline-block h-2 w-2 rounded-full bg-ok transition-opacity {refreshing
+									class="inline-block h-2 w-2 shrink-0 rounded-full bg-ok transition-opacity {refreshing
 										? 'opacity-40'
 										: 'opacity-100'}"
 									aria-hidden="true"
@@ -140,7 +143,9 @@
 						</p>
 					</div>
 
-					<div class="flex shrink-0 items-center gap-1.5">
+					<div
+						class="col-start-2 row-span-2 row-start-1 flex items-center gap-1.5 @max-[16rem]:row-span-1"
+					>
 						<form
 							action={starred
 								? `?/removeBookmark&id=${busStopName}`
@@ -176,7 +181,7 @@
 						{#each data.serving as name (name)}
 							{@const label = isPublic(name) ? name.slice(4) : name}
 							<li
-								class="grid grid-cols-[auto_1fr_1fr] items-center gap-3 rounded-2xl border border-border bg-surface p-3 shadow-card"
+								class="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 rounded-2xl @max-[18rem]:grid-cols-[auto_minmax(0,1fr)] border border-border bg-surface p-3 shadow-card"
 							>
 								<span
 									class="grid h-12 w-12 place-items-center rounded-xl font-mono text-base font-bold shadow-sm"
@@ -215,7 +220,7 @@
 					{/if}
 
 					{#if liveShuttles.length > 0}
-						<ul class="space-y-2">
+						<ul class="@container space-y-2">
 							<!-- Key includes the index: a route can serve a stop twice per loop
 						     (two timings with the same name), and duplicate keys throw. -->
 							{#each liveShuttles as { name, arrivalTime, nextArrivalTime, arrivalTime_ts, nextArrivalTime_ts, arrivalTime_ridership, arrivalTime_veh_plate, arrivalTime_capacity, nextArrivalTime_capacity, nextArrivalTime_ridership, nextArrivalTime_veh_plate }, i (`${name}|${i}`)}
@@ -242,8 +247,8 @@
 										</a>
 									{/if}
 
-									<div class="flex flex-col gap-1.5">
-										<div class="flex items-baseline gap-1">
+									<div class="flex min-w-0 flex-col gap-1.5">
+										<div class="flex flex-wrap items-baseline gap-x-1">
 											<span
 												class="text-xl font-semibold tabular-nums tracking-tight
 										{arr.value === 'Arr' ? 'text-ok' : 'text-ink'}"
@@ -261,8 +266,10 @@
 										/>
 									</div>
 
-									<div class="flex flex-col gap-1.5 border-l border-border pl-3">
-										<div class="flex items-baseline gap-1">
+									<div
+										class="flex min-w-0 flex-col gap-1.5 border-l border-border pl-3 @max-[18rem]:col-start-2 @max-[18rem]:border-l-0 @max-[18rem]:border-t @max-[18rem]:pl-0 @max-[18rem]:pt-2"
+									>
+										<div class="flex flex-wrap items-baseline gap-x-1">
 											<span class="text-[0.625rem] font-medium text-muted">Next</span>
 											<span class="text-lg font-semibold tabular-nums tracking-tight text-ink-soft">
 												{nxt.value}
