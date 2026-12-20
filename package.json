@@ -5,6 +5,7 @@
 	"type": "module",
 	"scripts": {
 		"scrape": "vpx scripts/scrape.ts",
+		"ui-css": "vpx scripts/trim_ui_css.ts",
 		"dev": "vp dev",
 		"build": "vp build",
 		"preview": "vp preview",

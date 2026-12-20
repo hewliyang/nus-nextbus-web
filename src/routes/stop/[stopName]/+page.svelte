@@ -107,7 +107,7 @@
 			aria-label="Stop details"
 			tabindex="0"
 		>
-			<section class="fade-up space-y-5">
+			<section class="space-y-5">
 				<!-- At large UI sizes the buttons would squeeze the title to a word per line, so it drops below them. -->
 				<div class="@container grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
 					<div class="contents">
