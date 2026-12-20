@@ -1,4 +1,3 @@
-import { redirect, type Actions } from '@sveltejs/kit';
 import { nearestStops } from '$lib/geo';
 import { NUS_CENTER } from '$lib/routes';
 import { parseBookmarks, parseLastLoc, parseLocPref } from '$lib/parse';
@@ -49,20 +48,4 @@ export const load: PageServerLoad = async ({ cookies, url, isDataRequest, untrac
 		if (r && !r.degraded) prefetched[code] = r;
 	});
 	return { initialLoc, prefetched };
-};
-
-export const actions: Actions = {
-	setTheme: async ({ url, cookies }) => {
-		const theme = url.searchParams.get('theme');
-		const redirectTo = url.searchParams.get('redirectTo');
-
-		if (theme) {
-			cookies.set('colortheme', theme, {
-				path: '/',
-				maxAge: 60 * 60 * 24 * 365
-			});
-		}
-
-		throw redirect(303, redirectTo ?? '/');
-	}
 };

@@ -53,8 +53,19 @@
 		dragging = false
 	}: Props = $props();
 
+	// A fit around the user lands a few metres off target (padding, zoom
+	// rounding), enough to swap the 3rd-nearest stop and refetch. Report the
+	// point the fit aimed at instead.
+	let fitTarget: [number, number] | null = null;
+
 	function reportCenter() {
 		if (!map || focus) return;
+		if (fitTarget) {
+			const [tLng, tLat] = fitTarget;
+			fitTarget = null;
+			onCenterChange?.(tLng, tLat);
+			return;
+		}
 		const el = map.getContainer();
 		const c = map.unproject([el.clientWidth / 2, (el.clientHeight * (100 - coveredPct)) / 200]);
 		onCenterChange?.(c.lng, c.lat);
@@ -424,6 +435,7 @@
 				untrack(() => coveredPct),
 				75
 			);
+			fitTarget = [lng, lat];
 			map.fitBounds(
 				[
 					[lng - dLng, lat - dLat],
@@ -493,6 +505,10 @@
 
 		// 'moveend' only, never 'move': each centre change re-ranks Nearby and
 		// remounts StopCards that fetch /api/stop, which would spam the API.
+		// A user gesture that interrupts a fit owns the resulting centre.
+		map.on('movestart', (e) => {
+			if (e.originalEvent) fitTarget = null;
+		});
 		map.on('moveend', () => {
 			// Sheet-drag compensation fires moveend per tiny pan while the crosshair's
 			// geo point is invariant; skip until the gesture settles.
