@@ -1,15 +1,6 @@
 import type { Map as MlMap } from 'maplibre-gl';
 import { routeColor, routeStops, routeShape } from '$lib/routes';
 
-// ── theme-aware basemap + colour helpers (shared by every map component) ──
-
-export function styleUrl(): string {
-	return getComputedStyle(document.documentElement)
-		.getPropertyValue('--map-style')
-		.trim()
-		.replace(/^['"]|['"]$/g, '');
-}
-
 export function isDark(): boolean {
 	return document.documentElement.getAttribute('data-theme') === 'dark';
 }
@@ -26,17 +17,12 @@ export function toHex(color: string): string {
 	return '#' + [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('');
 }
 
-/** The muted "already-passed" colour, from the --border-strong token. */
 export function dimColor(): string {
 	const v = getComputedStyle(document.documentElement).getPropertyValue('--border-strong').trim();
 	return v ? toHex(v) : '#b8bcc8';
 }
 
-// ── rounded-square stop marker ──
-// maplibre `circle` layers can only draw circles, so a rounded square is baked
-// to a canvas and registered as a symbol icon. `size` is the on-screen edge
-// length in CSS px, picked to match the diameter of the circle it replaces
-// (radius 5 → 10, radius 6 → 12, radius 8 → 16).
+// `circle` layers can only draw circles, so rounded squares are baked to canvas icons.
 
 interface SquareIcon {
 	fill: string;
@@ -84,53 +70,65 @@ export function setSquareIcon(map: MlMap, name: string, opts: SquareIcon): void 
 // Edge lengths matching the circle radii they replace.
 export const STOP_SIZE = { normal: 10, active: 16 } as const;
 
-/** A compact bus-stop sign, with an optional star badge for saved stops. */
+// Lucide "bus-front" (24-unit grid); front-on reads better than side-on at badge size.
+const BUS_FRONT = [
+	'M4 6 2 7',
+	'M10 6h4',
+	'm22 7-2-1',
+	'M6 3h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z',
+	'M4 11h16',
+	'M8 15h.01',
+	'M16 15h.01',
+	'M6 19v2',
+	'M18 21v-2'
+];
+
 export function setStopSignIcon(
 	map: MlMap,
 	name: string,
 	opts: { fill: string; stroke: string; starred?: boolean; active?: boolean }
 ): void {
 	const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
-	const width = opts.active ? 22 : 18;
-	const height = opts.active ? 26 : 22;
+	const d = opts.active ? 28 : 22;
+	const pad = 3; // room for the shadow and the star badge
+	const size = d + pad * 2;
 	const cnv = document.createElement('canvas');
-	cnv.width = Math.round(width * dpr);
-	cnv.height = Math.round(height * dpr);
+	cnv.width = cnv.height = Math.round(size * dpr);
 	const ctx = cnv.getContext('2d');
 	if (!ctx) return;
 	ctx.scale(dpr, dpr);
+	const c = size / 2;
 
-	const panelX = 1.5;
-	const panelY = 1.5;
-	const panelW = width - 3;
-	const panelH = height - 7;
+	ctx.save();
+	ctx.shadowColor = 'rgba(0,0,0,0.28)';
+	ctx.shadowBlur = 3;
+	ctx.shadowOffsetY = 1;
 	ctx.beginPath();
-	ctx.roundRect(panelX, panelY, panelW, panelH, 4);
+	ctx.arc(c, c, d / 2, 0, Math.PI * 2);
+	ctx.fillStyle = opts.stroke;
+	ctx.fill();
+	ctx.restore();
+
+	ctx.beginPath();
+	ctx.arc(c, c, d / 2 - 2, 0, Math.PI * 2);
 	ctx.fillStyle = opts.fill;
 	ctx.fill();
-	ctx.lineWidth = 2;
-	ctx.strokeStyle = opts.stroke;
-	ctx.stroke();
 
-	// A simple transit-stop motif: two windows over a baseline.
+	const glyph = d * 0.56;
+	ctx.save();
+	ctx.translate(c - glyph / 2, c - glyph / 2);
+	ctx.scale(glyph / 24, glyph / 24);
 	ctx.strokeStyle = '#ffffff';
-	ctx.lineWidth = 1.4;
-	ctx.beginPath();
-	ctx.moveTo(width * 0.31, panelY + panelH * 0.35);
-	ctx.lineTo(width * 0.31, panelY + panelH * 0.68);
-	ctx.moveTo(width * 0.69, panelY + panelH * 0.35);
-	ctx.lineTo(width * 0.69, panelY + panelH * 0.68);
-	ctx.moveTo(width * 0.24, panelY + panelH * 0.68);
-	ctx.lineTo(width * 0.76, panelY + panelH * 0.68);
-	ctx.stroke();
-
-	ctx.fillStyle = opts.stroke;
-	ctx.fillRect(width / 2 - 1, panelY + panelH, 2, height - panelY - panelH);
+	ctx.lineWidth = 2.6;
+	ctx.lineCap = 'round';
+	ctx.lineJoin = 'round';
+	for (const p of BUS_FRONT) ctx.stroke(new Path2D(p));
+	ctx.restore();
 
 	if (opts.starred) {
-		const cx = width - 4;
-		const cy = 4;
-		const outer = opts.active ? 4.5 : 4;
+		const cx = size - 5.5;
+		const cy = 5.5;
+		const outer = opts.active ? 5 : 4.5;
 		ctx.beginPath();
 		for (let i = 0; i < 10; i += 1) {
 			const radius = i % 2 === 0 ? outer : outer * 0.45;
@@ -141,11 +139,12 @@ export function setStopSignIcon(
 			else ctx.lineTo(x, y);
 		}
 		ctx.closePath();
-		ctx.fillStyle = '#f59e0b';
-		ctx.fill();
-		ctx.lineWidth = 1;
+		ctx.lineJoin = 'round';
+		ctx.lineWidth = 2;
 		ctx.strokeStyle = '#ffffff';
 		ctx.stroke();
+		ctx.fillStyle = '#f59e0b';
+		ctx.fill();
 	}
 
 	const data = ctx.getImageData(0, 0, cnv.width, cnv.height);
@@ -153,12 +152,7 @@ export function setStopSignIcon(
 	else map.addImage(name, data, { pixelRatio: dpr });
 }
 
-/**
- * Direction arrowhead in the route's colour with the same white outline as
- * the line casing, so along the path it reads as the line growing periodic
- * arrowheads rather than as foreign markers. Re-baked whenever the selected
- * route (and so its colour) changes.
- */
+/** White outline matches the line casing so arrows read as part of the line. */
 export function setArrowImage(map: MlMap, name: string, fill: string): void {
 	const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
 	const s = 20;
@@ -192,7 +186,6 @@ export function uiFontScale(): number {
 	return (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16;
 }
 
-/** Theme-aware paint for stop labels — identical across Stops and Routes views. */
 export function stopLabelPaint() {
 	return {
 		'text-color': isDark() ? '#e6e7ee' : '#2a2d3a',
@@ -201,11 +194,7 @@ export function stopLabelPaint() {
 	};
 }
 
-// ── route geometry → GeoJSON (consumed by HomeMap) ──
-// `activeStop` splits the line/stops into "passed" (dimmed) and upcoming parts;
-// pass null for a single, fully-coloured route. `zoom` picks the smoothing LOD
-// (see smoothLine) — pass the map's current zoom so the curve's detail matches
-// what is on screen.
+// `zoom` picks the smoothing LOD; pass the map's current zoom.
 
 export function routeLineFC(route: string, activeStop: string | null = null, zoom = 16) {
 	const color = toHex(routeColor(route));
@@ -214,9 +203,8 @@ export function routeLineFC(route: string, activeStop: string | null = null, zoo
 	const stops = routeStops(route);
 	const active = activeStop ? stops.find((s) => s.code === activeStop) : undefined;
 
-	// The shape is a dense road polyline, so the passed/upcoming split happens
-	// at the shape vertex nearest to the active stop (stop indices no longer
-	// map onto line vertices).
+	// Stop indices don't map onto the dense road shape, so split at the vertex
+	// nearest the active stop.
 	let splitIdx = -1;
 	if (active) {
 		let best = Infinity;

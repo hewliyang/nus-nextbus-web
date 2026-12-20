@@ -5,12 +5,6 @@
   NUS NextBus Web 
 </h1>
 
-> [!WARNING]
-> **This project is being sunset.** I will not fix the next NUS API / auth scheme change. The app is still up at [bus.hewliyang.com](https://bus.hewliyang.com) until it breaks. The original [nextbus.me](https://nextbus.me) domain has expired.
-
-> [!NOTE]
-> **Looking for a maintainer.** If you want to take stewardship, email [hewliyang@u.nus.edu](mailto:hewliyang@u.nus.edu).
-
 A minimal **PWA** for fetching and displaying NUS Internal Shuttle Bus routes & arrival timings because... too many NUS apps.
 
 ## Features

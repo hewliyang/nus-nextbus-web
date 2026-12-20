@@ -1,7 +1,12 @@
-/** Client-side persistence for lightweight preferences (theme uses a form
- *  action; these are written directly — the server reads them on next load). */
-export function setPref(name: 'uisize' | 'locpref' | 'colortheme', value: string): void {
+// Written directly as cookies (theme uses a form action instead); the server reads them on next load.
+type PrefName = 'uisize' | 'locpref' | 'colortheme' | 'lastloc';
+
+export function setPref(name: PrefName, value: string): void {
 	document.cookie = `${name}=${value}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+}
+
+export function clearPref(name: PrefName): void {
+	document.cookie = `${name}=; path=/; max-age=0; samesite=lax`;
 }
 
 /** The data-uisize steps defined in app.css, as user-facing percentages. */

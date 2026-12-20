@@ -31,8 +31,6 @@
 	const busStopName = $derived(data.code);
 	const busStopCaption = $derived(current?.etas.busStopCaption ?? data.caption);
 
-	// Map strip: centre the focused-stop frame on this stop's coordinates
-	// (campus centre if the code is unknown).
 	const coords = $derived(stopCoord(data.code));
 	const mapLat = $derived(coords?.lat ?? NUS_CENTER[1]);
 	const mapLng = $derived(coords?.lng ?? NUS_CENTER[0]);
@@ -54,26 +52,21 @@
 	const bookmark_objs: Bookmark[] = $derived($page.data.bookmarks);
 	const alreadyBookmarked = $derived(bookmark_objs.map((o) => o.name).includes(busStopName));
 
-	// Optimistic star toggle: flip the icon on submit, then reconcile with the
-	// layout's cookie-derived list via invalidate('app:bookmarks') — never
-	// invalidateAll(), which would re-fetch the slow upstream timings and flash
-	// the page back to skeleton.
-	let starOverride = $state<boolean | null>(null);
-	let starBusy = $state(false);
-	const starred = $derived(starOverride ?? alreadyBookmarked);
+	// Optimistic: show the target while saving, then reconcile via
+	// invalidate('app:bookmarks'). invalidateAll() would refetch the slow
+	// upstream timings and flash the page back to skeleton.
+	type StarState = { kind: 'idle' } | { kind: 'saving'; target: boolean };
+	let star = $state<StarState>({ kind: 'idle' });
+	const starred = $derived(star.kind === 'saving' ? star.target : alreadyBookmarked);
 	const starSubmit: SubmitFunction = ({ cancel }) => {
-		if (starBusy) {
+		if (star.kind === 'saving') {
 			cancel();
 			return;
 		}
-		starBusy = true;
-		starOverride = !alreadyBookmarked;
+		star = { kind: 'saving', target: !alreadyBookmarked };
 		return async ({ result }) => {
-			if (result.type === 'success') {
-				await invalidate('app:bookmarks');
-			}
-			starOverride = null;
-			starBusy = false;
+			if (result.type === 'success') await invalidate('app:bookmarks');
+			star = { kind: 'idle' };
 		};
 	};
 
@@ -95,19 +88,18 @@
 	});
 </script>
 
+<svelte:head><title>{busStopCaption} · NUS NextBus</title></svelte:head>
+
 <div class="flex h-full w-full flex-col lg:grid lg:grid-cols-[28rem_minmax(0,1fr)]">
-	<!-- MAP strip pinned to the top ~20% of the viewport, focused on this stop -->
 	<div class="h-[20dvh] min-h-32 shrink-0 lg:col-start-2 lg:row-start-1 lg:h-full">
 		<HomeMap view="stops" route="D2" lat={mapLat} lng={mapLng} focus={data.code} />
 	</div>
 
-	<!-- DRAWER: overlaps the map slightly and holds the whole page content -->
 	<div
 		class="relative z-10 -mt-4 flex min-h-0 flex-1 flex-col rounded-t-3xl border-t border-border bg-bg shadow-[0_-10px_40px_-12px_rgba(0,0,0,0.3)] lg:col-start-1 lg:row-start-1 lg:mt-0 lg:h-full lg:rounded-none lg:border-r lg:border-t-0 lg:shadow-none"
 	>
-		<!-- Focusable scroll region: the page no longer scrolls at document level,
-		     so without a tabindex keyboard users couldn't scroll the timings.
-		     (Labelled region + tabindex is the WAI pattern for scroll regions.) -->
+		<!-- The document doesn't scroll, so this region needs tabindex for keyboard scrolling
+		     (labelled region + tabindex is the WAI pattern). -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div
 			class="flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 focus:outline-none lg:px-6 lg:pt-6"
@@ -162,7 +154,8 @@
 						{starred
 									? 'border-accent/30 bg-accent-soft text-accent hover:bg-accent-soft'
 									: 'border-border bg-surface text-ink-soft hover:bg-surface-2'}"
-								aria-label={starred ? 'Unstar this stop' : 'Star this stop'}
+								aria-label="Star this stop"
+								aria-pressed={starred}
 							>
 								<Icon name={starred ? 'star-fill' : 'star'} size={18} />
 							</Button>
@@ -178,8 +171,7 @@
 				</div>
 
 				{#if loading}
-					<!-- Skeleton: one shimmer row per route that serves this stop, matching the
-		     live row layout so live data swaps in with no layout shift. -->
+					<!-- One row per serving route, matching the live layout, so data swaps in without layout shift. -->
 					<ul class="space-y-2">
 						{#each data.serving as name (name)}
 							{@const label = isPublic(name) ? name.slice(4) : name}
@@ -258,8 +250,9 @@
 											>
 												{arr.value}
 											</span>
-											{#if arr.unit}<span class="text-xs font-medium text-muted">{arr.unit}</span
-												>{/if}
+											{#if arr.unit}<span class="text-xs font-medium text-muted">
+													{arr.unit}
+												</span>{/if}
 										</div>
 										<BusCapacityLabel
 											capacity={arrivalTime_capacity}
@@ -270,14 +263,13 @@
 
 									<div class="flex flex-col gap-1.5 border-l border-border pl-3">
 										<div class="flex items-baseline gap-1">
-											<span class="text-[0.625rem] font-medium uppercase tracking-wide text-muted"
-												>next</span
-											>
+											<span class="text-[0.625rem] font-medium text-muted">Next</span>
 											<span class="text-lg font-semibold tabular-nums tracking-tight text-ink-soft">
 												{nxt.value}
 											</span>
-											{#if nxt.unit}<span class="text-xs font-medium text-muted">{nxt.unit}</span
-												>{/if}
+											{#if nxt.unit}<span class="text-xs font-medium text-muted">
+													{nxt.unit}
+												</span>{/if}
 										</div>
 										<BusCapacityLabel
 											capacity={nextArrivalTime_capacity}
@@ -292,9 +284,7 @@
 
 					{#if idleRoutes.length > 0}
 						<div class="space-y-2.5">
-							<h2 class="px-1 text-xs font-semibold uppercase tracking-wide text-muted">
-								Serves this stop · not running
-							</h2>
+							<h2 class="px-1 text-xs font-semibold text-muted">Serves this stop · not running</h2>
 							<ul class="flex flex-wrap gap-2">
 								{#each idleRoutes as name}
 									{@const label = isPublic(name) ? name.slice(4) : name}
@@ -305,8 +295,9 @@
 											>
 												<span
 													class="grid h-6 w-6 place-items-center rounded-full bg-surface-2 text-[0.6875rem]"
-													>{label}</span
 												>
+													{label}
+												</span>
 											</span>
 										{:else}
 											<a
@@ -316,8 +307,9 @@
 												<span
 													class="grid h-6 w-6 place-items-center rounded-full text-[0.6875rem]"
 													style="background: {routeColor(name)}; color: {routeTextColor(name)}"
-													>{label}</span
 												>
+													{label}
+												</span>
 												Route
 											</a>
 										{/if}

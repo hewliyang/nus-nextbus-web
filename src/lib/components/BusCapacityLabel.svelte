@@ -44,7 +44,7 @@
 			{/each}
 		</Meter>
 		<!-- ui-opt: dropped at the two largest UI sizes to keep rows on one line -->
-		<span class="ui-opt font-mono text-[0.625rem] font-medium uppercase tracking-wide text-muted">
+		<span class="ui-opt font-mono text-[0.625rem] font-medium text-muted">
 			{veh_plate}
 		</span>
 	</div>

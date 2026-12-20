@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Button } from '@ui-sdk/svelte/button';
-	import Icon from './Icon.svelte';
+	import Icon, { type IconName } from './Icon.svelte';
 
 	interface Props {
 		message: string;
@@ -8,7 +8,7 @@
 		onAction?: () => void;
 		/** Renders a dismiss button on the left edge. */
 		onClose?: () => void;
-		icon?: string;
+		icon?: IconName;
 		loading?: boolean;
 	}
 	let { message, actionLabel, onAction, onClose, icon = 'pin', loading = false }: Props = $props();
