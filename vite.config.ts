@@ -8,7 +8,7 @@ export default defineConfig({
 		singleQuote: true,
 		trailingComma: 'none',
 		printWidth: 100,
-		ignorePatterns: ['src/lib/data/*.json']
+		ignorePatterns: ['src/lib/data/*.json', 'src/lib/ui-sdk.css']
 	},
 	lint: {
 		jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],

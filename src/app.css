@@ -1,6 +1,7 @@
 @layer ui-sdk;
 @import 'tailwindcss';
-@import '@ui-sdk/core/web.css' layer(components);
+/* web.css trimmed to the components we use (scripts/trim_ui_css.ts); the full sheet is ~92 KB of render-blocking CSS. */
+@import './lib/ui-sdk.css' layer(components);
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
