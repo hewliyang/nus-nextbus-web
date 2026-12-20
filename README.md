@@ -5,12 +5,10 @@
   NUS NextBus Web 
 </h1>
 
-> [!NOTE]
-> Live at [bus.hewliyang.com](https://bus.hewliyang.com). The original [nextbus.me](https://nextbus.me) domain has expired.
-
 A minimal **PWA** for fetching and displaying NUS Internal Shuttle Bus routes & arrival timings because... too many NUS apps.
 
 ## Features
+
 - Geolocation 📍
 - Reactive Search 📑
 - Bookmarking 📒
