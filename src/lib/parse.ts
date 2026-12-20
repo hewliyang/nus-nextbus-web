@@ -38,6 +38,17 @@ export function parseUiSize(raw: string | undefined): number {
 	return Number.isInteger(n) && n >= 0 && n <= 4 ? n : 0;
 }
 
+export type LatLng = { lat: number; lng: number };
+
+/** Last GPS fix saved by the client ("lat,lng"), used to server-render Nearby. */
+export function parseLastLoc(raw: string | undefined): LatLng | null {
+	const m = raw?.match(/^(-?\d{1,2}\.\d{1,6}),(-?\d{1,3}\.\d{1,6})$/);
+	if (!m) return null;
+	const lat = Number(m[1]);
+	const lng = Number(m[2]);
+	return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
+}
+
 export type LocPref = 'on' | 'off' | 'hide' | null;
 
 /** The user's saved location decision: enabled, disabled, or banner hidden. */

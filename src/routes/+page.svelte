@@ -6,13 +6,10 @@
 	import { searchBookmarks, searchRoutes, searchStops } from '$lib/search';
 	import { getDistance } from '$lib/stores/utils';
 	import { setPref } from '$lib/prefs';
-	import type { LocPref } from '$lib/parse';
+	import type { LatLng, LocPref } from '$lib/parse';
+	import type { StopResponse } from '$lib/stop-timings.svelte';
 	import type { Bookmark } from '$lib/types';
-	import {
-		NUS_CENTER,
-		routeKeysSorted,
-		routeStops
-	} from '$lib/routes';
+	import { NUS_CENTER, routeKeysSorted, routeStops } from '$lib/routes';
 	import Icon from '$lib/components/Icon.svelte';
 	import HomeMap from '$lib/components/HomeMap.svelte';
 	import Segmented from '$lib/components/Segmented.svelte';
@@ -20,7 +17,18 @@
 	import StopCard from '$lib/components/StopCard.svelte';
 	import RoutesView from '$lib/components/RoutesView.svelte';
 
-	type LocationStatus = 'idle' | 'locating' | 'granted' | 'denied' | 'unavailable';
+	type LocationState =
+		| { kind: 'idle' }
+		| { kind: 'locating' }
+		| { kind: 'granted'; lat: number; lng: number }
+		| { kind: 'denied' }
+		| { kind: 'unavailable' };
+	type SheetDrag =
+		| { kind: 'idle' }
+		| { kind: 'pressed'; startY: number; startH: number }
+		| { kind: 'dragging'; startY: number; startH: number }
+		// A drag just ended; the click the browser fires next must not toggle.
+		| { kind: 'dropped' };
 
 	// view + selected route are URL-driven: deep-linkable, and survive in-place
 	// navigation from a card's route badge (/?view=routes&route=D2).
@@ -54,11 +62,15 @@
 		goto(u, navOpts);
 	}
 
-	// ── location + nearby (client-only GPS) ──
-	let userLat = $state(NUS_CENTER[1]);
-	let userLng = $state(NUS_CENTER[0]);
-	let userReal = $state(false);
-	let locStatus = $state<LocationStatus>('idle');
+	// Server-side hints: the last saved GPS fix (frames the map + ranks Nearby
+	// before GPS answers) and arrivals already fetched for the first cards.
+	const initialLoc = $page.data.initialLoc as LatLng | null;
+	const prefetched = $derived(($page.data.prefetched ?? {}) as Record<string, StopResponse>);
+
+	let loc = $state<LocationState>({ kind: 'idle' });
+	const userReal = $derived(loc.kind === 'granted');
+	const userLat = $derived(loc.kind === 'granted' ? loc.lat : (initialLoc?.lat ?? NUS_CENTER[1]));
+	const userLng = $derived(loc.kind === 'granted' ? loc.lng : (initialLoc?.lng ?? NUS_CENTER[0]));
 	let limit = $state(3);
 	let mounted = $state(false);
 	let desktop = $state(false);
@@ -67,8 +79,8 @@
 	// The crosshair cursor: wherever the map centre settles. The Nearby list
 	// ranks around it, so panning the map re-ranks the drawer. Granting location
 	// refits the map around the user; that fit's moveend updates the cursor.
-	let cursorLat = $state(NUS_CENTER[1]);
-	let cursorLng = $state(NUS_CENTER[0]);
+	let cursorLat = $state(initialLoc?.lat ?? NUS_CENTER[1]);
+	let cursorLng = $state(initialLoc?.lng ?? NUS_CENTER[0]);
 	let homeMap: HomeMap | undefined = $state();
 
 	// Recentre button: with a fix, re-frame on it (the fit's moveend pulls the
@@ -105,47 +117,41 @@
 	// Heading flips to "Near map centre" once the cursor has drifted >150 m from
 	// its anchor — the user's real fix, or the campus-centre default before any
 	// GPS grant (panning without location must not keep claiming "Nearby").
-	const cursorAdrift = $derived(
-		getDistance(
-			cursorLat,
-			cursorLng,
-			userReal ? userLat : NUS_CENTER[1],
-			userReal ? userLng : NUS_CENTER[0]
-		) > 150
-	);
+	const cursorAdrift = $derived(getDistance(cursorLat, cursorLng, userLat, userLng) > 150);
 
 	function requestLocation() {
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			locStatus = 'unavailable';
+			loc = { kind: 'unavailable' };
 			return;
 		}
-		locStatus = 'locating';
+		loc = { kind: 'locating' };
 		navigator.geolocation.getCurrentPosition(
 			({ coords }) => {
-				userLat = coords.latitude;
-				userLng = coords.longitude;
-				userReal = true;
-				locStatus = 'granted';
+				// Re-rank Nearby now rather than after the map loads and finishes
+				// fitting to the fix (its moveend re-reports ~the same point).
+				cursorLat = coords.latitude;
+				cursorLng = coords.longitude;
+				// Next visit: server-render arrivals for the stops around here.
+				setPref('lastloc', `${coords.latitude.toFixed(4)},${coords.longitude.toFixed(4)}`);
+				loc = { kind: 'granted', lat: coords.latitude, lng: coords.longitude };
 				limit = 3;
 				// The successful choice survives the session: next visit auto-locates.
 				setPref('locpref', 'on');
 			},
 			(err) => {
-				locStatus = err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable';
+				loc = { kind: err.code === err.PERMISSION_DENIED ? 'denied' : 'unavailable' };
 			},
 			{ enableHighAccuracy: true, timeout: 10_000, maximumAge: 30_000 }
 		);
 	}
 
-	// The saved location decision ('on' | 'off' | 'hide' | null) plus a local
-	// override so dismissing the banner hides it without waiting on a reload.
-	const locPref = $derived($page.data.locPref as LocPref);
-	let bannerHidden = $state(false);
-	const showBanner = $derived(
-		!bannerHidden && locPref !== 'hide' && locPref !== 'off' && locStatus !== 'granted'
-	);
+	// The cookie only reaches page data on the next load, so a dismissal is
+	// applied locally too.
+	let locPrefOverride = $state<LocPref | null>(null);
+	const locPref = $derived(locPrefOverride ?? ($page.data.locPref as LocPref));
+	const showBanner = $derived(locPref !== 'hide' && locPref !== 'off' && loc.kind !== 'granted');
 	function dismissBanner() {
-		bannerHidden = true;
+		locPrefOverride = 'hide';
 		setPref('locpref', 'hide');
 	}
 
@@ -163,7 +169,7 @@
 		media.addEventListener('change', syncDesktop);
 
 		const cleanup = () => media.removeEventListener('change', syncDesktop);
-		if (locPref === 'off') return cleanup; // the user said no — don't auto-locate
+		if (locPref === 'off') return cleanup;
 		if (locPref === 'on') {
 			requestLocation();
 			return cleanup;
@@ -179,9 +185,6 @@
 		return cleanup;
 	});
 
-	// ── bottom sheet: drag the grabber between a peek and an expanded snap
-	//    point, or tap / press Enter to toggle. `moved` suppresses the click
-	//    that a real drag would otherwise also fire. ──
 	const PEEK = 48;
 	const EXPANDED = 90;
 	const SHEET_HEIGHT_KEY = 'home-drawer-height';
@@ -194,43 +197,40 @@
 			// Storage may be unavailable in private browsing or restricted contexts.
 		}
 	}
-	let dragging = $state(false);
-	let moved = false;
-	let startY = 0;
-	let startH = PEEK;
+	let drag = $state<SheetDrag>({ kind: 'idle' });
+	const dragging = $derived(drag.kind === 'pressed' || drag.kind === 'dragging');
 	function grabDown(e: PointerEvent) {
-		dragging = true;
-		moved = false;
-		startY = e.clientY;
-		startH = sheetH;
+		drag = { kind: 'pressed', startY: e.clientY, startH: sheetH };
 		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
 	}
 	function grabMove(e: PointerEvent) {
-		if (!dragging) return;
-		if (Math.abs(e.clientY - startY) > 4) moved = true;
+		if (drag.kind !== 'pressed' && drag.kind !== 'dragging') return;
+		const { startY, startH } = drag;
+		if (drag.kind === 'pressed' && Math.abs(e.clientY - startY) > 4) {
+			drag = { kind: 'dragging', startY, startH };
+		}
 		const dvh = ((startY - e.clientY) / window.innerHeight) * 100;
 		sheetH = Math.min(92, Math.max(34, startH + dvh));
 	}
 	function grabEnd(e: PointerEvent) {
-		if (!dragging) return;
-		dragging = false;
-		if (moved) {
-			sheetH = sheetH > 64 ? EXPANDED : PEEK; // snap
+		if (drag.kind === 'dragging') {
+			sheetH = sheetH > 64 ? EXPANDED : PEEK;
 			saveSheetHeight();
+			drag = { kind: 'dropped' };
+		} else if (drag.kind === 'pressed') {
+			drag = { kind: 'idle' };
 		}
 		(e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
 	}
-	// tap / keyboard activation (no drag) toggles between the two snap points
 	function toggleSheet() {
-		if (moved) {
-			moved = false;
+		if (drag.kind === 'dropped') {
+			drag = { kind: 'idle' };
 			return;
 		}
 		sheetH = sheetH > 64 ? PEEK : EXPANDED;
 		saveSheetHeight();
 	}
 
-	// ── search ──
 	let searchTerm = $state('');
 	const query = $derived(searchTerm.trim());
 	const searching = $derived(query.length > 0);
@@ -247,20 +247,21 @@
 	);
 
 	const snackText = $derived(
-		locStatus === 'denied'
+		loc.kind === 'denied'
 			? 'Location is off — showing campus stops.'
-			: locStatus === 'unavailable'
+			: loc.kind === 'unavailable'
 				? 'Location unavailable — showing campus stops.'
 				: 'See stops near you.'
 	);
 	const snackAction = $derived(
-		locStatus === 'denied' || locStatus === 'unavailable' ? undefined : 'Enable location'
+		loc.kind === 'denied' || loc.kind === 'unavailable' ? undefined : 'Enable location'
 	);
 </script>
 
+<h1 class="sr-only">NUS NextBus</h1>
+
 <div class="relative h-full min-h-0 w-full lg:grid lg:grid-cols-[26rem_minmax(0,1fr)]">
-	<!-- MAP background (full-bleed) — one shared instance; layers + zoom-frame
-	     switch with the view, so toggling Stops/Routes never re-creates the map. -->
+	<!-- One shared map instance: layers switch with the view, so toggling tabs never re-creates it. -->
 	<div class="absolute inset-0 lg:relative lg:col-start-2 lg:row-start-1">
 		<HomeMap
 			bind:this={homeMap}
@@ -281,7 +282,6 @@
 		/>
 	</div>
 
-	<!-- settings — top-left over the map (dark mode + UI size + location live there) -->
 	<a
 		href="/settings"
 		class="absolute left-3 top-3 z-30 grid h-10 w-10 lg:left-[calc(26rem+0.75rem)] place-items-center rounded-full border border-border bg-surface/90 text-ink-soft shadow-card backdrop-blur-md transition-colors hover:bg-surface"
@@ -290,7 +290,6 @@
 		<Icon name="settings" size={18} />
 	</a>
 
-	<!-- recentre on the user — top-right over the map -->
 	{#if view === 'stops'}
 		<button
 			onclick={recenterOnUser}
@@ -301,9 +300,7 @@
 		</button>
 	{/if}
 
-	<!-- location snackbar floats just above the sheet. Past the snap threshold
-	     the map is essentially hidden, and riding any higher would collide with
-	     the top controls — so it fades out instead. -->
+	<!-- Past the snap threshold the snackbar would collide with the top controls, so it fades out. -->
 	{#if view === 'stops' && showBanner}
 		<div
 			class="absolute inset-x-3 z-20 lg:left-[calc(26rem+0.75rem)] lg:pointer-events-auto lg:opacity-100 {sheetH >
@@ -315,14 +312,13 @@
 			<Snackbar
 				message={snackText}
 				actionLabel={snackAction}
-				loading={locStatus === 'locating'}
+				loading={loc.kind === 'locating'}
 				onAction={requestLocation}
 				onClose={dismissBanner}
 			/>
 		</div>
 	{/if}
 
-	<!-- BOTTOM SHEET (drawer over the map) -->
 	<div
 		class="home-panel absolute inset-x-0 bottom-0 z-10 flex min-h-0 flex-col rounded-t-3xl border-t border-border bg-bg shadow-[0_-10px_40px_-12px_rgba(0,0,0,0.3)] lg:relative lg:inset-auto lg:col-start-1 lg:row-start-1 lg:h-full lg:rounded-none lg:border-r lg:border-t-0 lg:shadow-none {dragging
 			? ''
@@ -337,7 +333,8 @@
 			onpointerup={grabEnd}
 			onpointercancel={grabEnd}
 			onclick={toggleSheet}
-			aria-label="Expand or collapse the panel"
+			aria-label="Expand stop list"
+			aria-expanded={sheetH > 64}
 		>
 			<span class="h-1.5 w-10 rounded-full bg-border-strong"></span>
 		</button>
@@ -345,7 +342,6 @@
 		<div
 			class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[max(1rem,env(safe-area-inset-bottom))] lg:px-4 lg:pt-4"
 		>
-			<!-- Search follows the active scope: all stops, saved stops, or routes by stop. -->
 			<div
 				class="flex min-h-10 items-center gap-2.5 rounded-xl border border-border bg-surface px-3 shadow-card focus-within:border-accent"
 			>
@@ -376,8 +372,8 @@
 				{/if}
 			</div>
 
-			<!-- SEGMENTED -->
 			<Segmented
+				label="View"
 				value={view}
 				onSelect={setView}
 				options={[
@@ -387,7 +383,6 @@
 				]}
 			/>
 
-			<!-- CONTENT -->
 			{#if view === 'stops'}
 				{#if searching}
 					{#if searchResults.length > 0}
@@ -407,21 +402,17 @@
 						{#if cursorAdrift}
 							<p class="px-1 text-[0.6875rem] font-medium text-muted">Near map centre</p>
 						{/if}
-						{#if mounted}
-							{#each visibleNearby as stop (stop.name)}
-								<StopCard code={stop.name} caption={stop.caption} />
-							{/each}
-							{#if canLoadMore}
-								<div
-									bind:this={loadMoreSentinel}
-									class="flex h-8 items-center justify-center"
-									aria-label="Loading more nearby stops"
-								>
-									<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-border-strong"></span>
-								</div>
-							{/if}
-						{:else}
-							<div class="py-8 text-center text-sm text-muted">Locating nearby stops…</div>
+						{#each visibleNearby as stop (stop.name)}
+							<StopCard code={stop.name} caption={stop.caption} initial={prefetched[stop.name]} />
+						{/each}
+						{#if mounted && canLoadMore}
+							<div
+								bind:this={loadMoreSentinel}
+								class="flex h-8 items-center justify-center"
+								aria-hidden="true"
+							>
+								<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-border-strong"></span>
+							</div>
 						{/if}
 					</div>
 				{/if}
@@ -434,7 +425,11 @@
 							</p>
 						{/if}
 						{#each starredResults as bookmark (bookmark.name)}
-							<StopCard code={bookmark.name} caption={bookmark.caption} />
+							<StopCard
+								code={bookmark.name}
+								caption={bookmark.caption}
+								initial={prefetched[bookmark.name]}
+							/>
 						{/each}
 					</div>
 				{:else}

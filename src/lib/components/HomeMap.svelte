@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { timingsIdle } from '$lib/stop-timings.svelte';
 	import { stops } from '$lib/data';
 	import { NUS_CENTER, routeColor, routeShape, stopCoord } from '$lib/routes';
 	import { lodBucket } from '$lib/smooth';
 	import {
-		styleUrl,
+		isDark,
 		toHex,
 		dimColor,
 		setSquareIcon,
@@ -17,49 +18,24 @@
 		stopLabelPaint,
 		uiFontScale
 	} from '$lib/mapkit';
+	import { BASE_STYLE, restyle } from '$lib/map-style';
 	import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 
 	interface Props {
-		/** Which segmented-control tab is active. */
 		view: 'stops' | 'starred' | 'routes';
-		/** User location (falls back to campus centre when not real). */
 		lat: number;
 		lng: number;
 		real?: boolean;
-		/** Route shown in the Routes view. */
 		route: string;
-		/** Stop codes saved by the user, highlighted in Stops and isolated in Starred. */
 		starred?: string[];
-		/**
-		 * Highlighted stop on that route (Routes-view deep link from a stop page):
-		 * the line and stops before it dim, the stop itself gets a bigger marker.
-		 */
 		activeStop?: string | null;
-		/** Fired after each pan/zoom settles ('moveend') with the map centre. */
 		onCenterChange?: (lng: number, lat: number) => void;
-		/**
-		 * How much of the container's bottom is covered by the host's sheet, as a
-		 * % of its height. The centre cursor (and the point reported through
-		 * onCenterChange) sits at the centre of the *visible* strip above the
-		 * sheet, not the container centre — otherwise the crosshair hugs the
-		 * sheet edge and the Nearby ranking points ~500 m below what the user
-		 * is actually looking at.
-		 */
+		/** % of the container covered by the host's sheet; the crosshair and reported
+		 *  centre sit in the visible strip above it, not the container centre. */
 		coveredPct?: number;
-		/** The host uses a permanent left sidebar rather than an overlaying sheet. */
 		sidePanel?: boolean;
-		/**
-		 * True while the host is actively dragging its sheet. Gates the
-		 * crosshair's snap transition (so it tracks the finger 1:1) and defers
-		 * centre re-reporting until the drag settles.
-		 */
+		/** Disables the crosshair snap transition and defers centre reporting mid-drag. */
 		dragging?: boolean;
-		/**
-		 * Stop code for the stop-focus mode (used by /stop/[stopName]): only the
-		 * nearby-stop layers show, the focused stop gets its own highlighted
-		 * marker, and the frame is a tight box around it. Home behaviour is
-		 * untouched when this is undefined.
-		 */
 		focus?: string;
 	}
 	let {
@@ -77,8 +53,6 @@
 		dragging = false
 	}: Props = $props();
 
-	// The reported point matches the crosshair: the centre of the strip left
-	// visible above the sheet (container centre when uncovered).
 	function reportCenter() {
 		if (!map || focus) return;
 		const el = map.getContainer();
@@ -86,7 +60,6 @@
 		onCenterChange?.(c.lng, c.lat);
 	}
 
-	// Focus mode behaves as the Stops view for layer visibility.
 	const effView = $derived(focus ? 'stops' : view);
 	const starredSet = $derived(new Set(starred));
 
@@ -94,14 +67,11 @@
 	let map: MlMap | null = null;
 	let ready = $state(false);
 	let firstFit = true;
-	// LOD bucket the route line was last rendered at — the moveend handler
-	// re-renders the curve only when the zoom crosses into a different bucket.
 	let lastLodBucket = -1;
 
 	const STOP_COLOR = '#0d9488'; // teal — distinct from the blue user dot
 	const USER_COLOR = '#2f6df6';
 
-	// ── feature collections ──
 	function userFC() {
 		return {
 			type: 'FeatureCollection' as const,
@@ -117,13 +87,9 @@
 		};
 	}
 
-	// Lazy load: only the stops within the current map viewport are rendered, so
-	// new markers stream in as the user pans/zooms around campus (recomputed on
-	// every `moveend`).
 	function nearbyFC() {
 		const b = map?.getBounds();
-		// The focused stop (stop-focus mode) is rendered by its own source/layer
-		// pair, so it is excluded here to avoid a doubled marker + label.
+		// The focused stop has its own layer; exclude it to avoid a doubled marker.
 		const inView = b
 			? stops.filter(
 					(s) =>
@@ -142,7 +108,6 @@
 		};
 	}
 
-	// The single highlighted stop of the stop-focus mode.
 	function focusFC() {
 		const c = focus ? stopCoord(focus) : undefined;
 		return {
@@ -193,11 +158,10 @@
 			active: true,
 			starred: focus ? starredSet.has(focus) : false
 		});
-		// arrowheads inherit the selected route's colour (re-baked on change)
 		setArrowImage(map, 'route-arrow', lineColor);
 	}
 
-	// ── layer setup (run on load + re-run after a theme reskin) ──
+	// Runs on load and again after a theme reskin.
 	function addEverything() {
 		if (!map) return;
 		bakeIcons();
@@ -211,12 +175,8 @@
 		map.addSource('focus-stop', { type: 'geojson', data: focusFC() });
 		map.addSource('user', { type: 'geojson', data: userFC() });
 
-		// route geometry (Routes view)
-		// Both line layers are offset to the LEFT of the direction of travel.
-		// Singapore drives on the left, so a bus keeps to the left of the road;
-		// a negative line-offset places each pass over the lane the bus actually
-		// uses, and where a route runs the same road both ways the two passes
-		// separate onto their correct sides instead of overprinting.
+		// Negative line-offset: Singapore drives on the left, so each direction of a
+		// two-way road sits on its own side instead of overprinting.
 		map.addLayer({
 			id: 'route-casing',
 			type: 'line',
@@ -242,12 +202,10 @@
 			source: 'route-line',
 			layout: {
 				'symbol-placement': 'line',
-				// Wider spacing thins the arrowheads so the line reads less
-				// cluttered while still showing travel direction often enough.
 				'symbol-spacing': 130,
 				'icon-image': 'route-arrow',
 				'icon-size': 0.85,
-				// perpendicular shift matching the lines' left line-offset (4 x 0.85 ~ 3.5px)
+				// matches the lines' -3.5px line-offset (4 x 0.85 ~ 3.5px)
 				'icon-offset': [0, -4],
 				'icon-rotation-alignment': 'map',
 				'icon-allow-overlap': true,
@@ -274,7 +232,6 @@
 			paint: { 'icon-opacity': ['case', ['get', 'passed'], 0.6, 1] }
 		});
 
-		// nearby stops (Stops view)
 		map.addLayer({
 			id: 'nearby-stop-squares',
 			type: 'symbol',
@@ -286,7 +243,6 @@
 			}
 		});
 
-		// the focused stop (stop-focus mode) — bigger square, always-visible label
 		map.addLayer({
 			id: 'focus-stop-square',
 			type: 'symbol',
@@ -298,7 +254,6 @@
 			}
 		});
 
-		// user location — kept visible across BOTH views
 		map.addLayer({
 			id: 'user-halo',
 			type: 'circle',
@@ -317,7 +272,6 @@
 			}
 		});
 
-		// labels on top — identical styling for both views
 		map.addLayer({
 			id: 'route-stop-labels',
 			type: 'symbol',
@@ -374,7 +328,6 @@
 
 	function setVisibility() {
 		if (!map) return;
-		// Focus mode counts as the Stops view: route layers stay hidden regardless.
 		for (const id of ROUTE_LAYERS) {
 			if (map.getLayer(id))
 				map.setLayoutProperty(id, 'visibility', effView === 'routes' ? 'visible' : 'none');
@@ -385,16 +338,13 @@
 		}
 	}
 
-	// The zoom-frame differs per view: a ~450m box around the user for Stops, the
-	// whole route extent for Routes. Bottom padding lifts content above the sheet.
 	function fitView(animate: boolean) {
 		if (!map) return;
 		const h = map.getContainer().clientHeight || 0;
 		const duration = animate && ready ? 500 : 0;
 
 		if (focus) {
-			// Stop-focus mode: a ~300 m box centred on the focused stop. The host
-			// container is a short (~20dvh) strip, so no sheet-clearing padding.
+			// The host is a short (~20dvh) strip, so no sheet-clearing padding.
 			const c = stopCoord(focus);
 			const [cLng, cLat] = c ? [c.lng, c.lat] : NUS_CENTER;
 			const dLat = 150 / 111_000;
@@ -468,10 +418,8 @@
 		} else {
 			const dLat = 450 / 111_000;
 			const dLng = 450 / (111_000 * Math.cos((lat * Math.PI) / 180));
-			// Bottom padding matches the actual sheet height (untracked — the
-			// reconcile effect must not refit on every sheet drag), clamped so
-			// padding never exceeds the container, so the frame's centre lands
-			// under the crosshair at any sheet position.
+			// Untracked so the reconcile effect doesn't refit on every sheet drag;
+			// clamped so padding never exceeds the container.
 			const covered = Math.min(
 				untrack(() => coveredPct),
 				75
@@ -490,35 +438,40 @@
 		}
 	}
 
-	/** Re-frame on the current lat/lng (the user's fix) — the recentre button. */
 	export function recenter() {
 		fitView(true);
 	}
 
 	let themeObs: MutationObserver | null = null;
 
+	function applyStyle(m: MlMap) {
+		const dark = isDark();
+		m.setStyle(BASE_STYLE, { transformStyle: (_prev, next) => restyle(next, dark) });
+	}
+
 	onMount(async () => {
+		// Arrivals are the point of the app: on a slow link don't let ~300 KB of
+		// map code, style and tiles compete with the first /api/stop responses.
+		await timingsIdle(2000);
+		if (!container?.isConnected) return;
 		const maplibregl = (await import('maplibre-gl')).default;
 		await import('maplibre-gl/dist/maplibre-gl.css');
 
 		map = new maplibregl.Map({
 			container,
-			style: styleUrl(),
 			center: real || focus ? [lng, lat] : NUS_CENTER,
 			zoom: 15.5,
 			attributionControl: false
 		});
 
+		applyStyle(map);
 		map.on('load', () => {
 			addEverything();
 			ready = true; // triggers the reconcile effect → setVisibility + fitView
 		});
 
-		// Tap a stop marker → that stop's page. Delegated (layer-scoped) handlers
-		// live on the Map object keyed by layer id — verified against maplibre-gl
-		// v5's `_delegatedListeners` — so they keep working after the theme-reskin
-		// setStyle + addEverything() re-adds layers with the same ids. Registered
-		// once here, not per-styledata.
+		// Delegated handlers are keyed by layer id on the Map (maplibre-gl v5), so they
+		// survive the theme-reskin re-add; register once, not per-styledata.
 		const TAP_LAYERS = [
 			'nearby-stop-squares',
 			'nearby-stop-labels',
@@ -538,21 +491,15 @@
 			});
 		}
 
-		// Stream in the markers for whatever is now on screen, and report the new
-		// centre. 'moveend' only — never continuous 'move': each centre change
-		// re-ranks the Nearby list, remounting StopCards that each fetch /api/stop,
-		// so continuous updates would spam the API while dragging.
+		// 'moveend' only, never 'move': each centre change re-ranks Nearby and
+		// remounts StopCards that fetch /api/stop, which would spam the API.
 		map.on('moveend', () => {
-			// The sheet-drag compensation pans in tiny jumps, each firing a
-			// synchronous moveend; the geo point under the crosshair is invariant
-			// then, so skip the marker/centre work until the gesture settles.
+			// Sheet-drag compensation fires moveend per tiny pan while the crosshair's
+			// geo point is invariant; skip until the gesture settles.
 			if (dragging) return;
 			const src = map?.getSource('nearby-stops') as GeoJSONSource | undefined;
 			src?.setData(nearbyFC());
 			reportCenter();
-			// Re-render the route curve when the zoom settles in a different LOD
-			// bucket: fewer control points (smoother arcs) zoomed out, the full
-			// road-hugging trace zoomed in.
 			if (map && effView === 'routes') {
 				const z = map.getZoom();
 				if (lodBucket(z) !== lastLodBucket) {
@@ -564,10 +511,9 @@
 			}
 		});
 
-		// Re-skin the basemap (and re-add our layers) when the app theme flips.
 		themeObs = new MutationObserver(() => {
 			if (!map) return;
-			map.setStyle(styleUrl());
+			applyStyle(map);
 			map.once('styledata', () => {
 				addEverything();
 				setVisibility();
@@ -579,10 +525,8 @@
 		});
 	});
 
-	// Reconcile data + frame whenever the view, route, focus, or location changes.
-	// `focus` matters because SvelteKit reuses this component across /stop/A →
-	// /stop/B navigations: the focused source, the exclusion in nearbyFC, and the
-	// frame must all follow the new stop.
+	// `focus` is tracked because SvelteKit reuses this component across
+	// /stop/A → /stop/B navigations.
 	$effect(() => {
 		void view;
 		void route;
@@ -610,12 +554,8 @@
 		firstFit = false;
 	});
 
-	// Sheet-drag compensation: when the sheet rises by d% the crosshair's screen
-	// position rises by d/2% of the container — pan the map by the same pixel
-	// delta so the crosshair stays glued to the same geographic point and the
-	// Nearby ranking never changes underneath it. Instant jumps while the finger
-	// is down (1:1 tracking); one eased pan matching the sheet's 300ms snap
-	// otherwise. Only meaningful where the crosshair exists (home Stops view).
+	// The crosshair moves d/2% when the sheet moves d%; pan by the same delta so it
+	// stays on the same geo point. 300ms matches the sheet's snap.
 	let lastCovered: number | null = null;
 	$effect(() => {
 		const covered = coveredPct;
@@ -639,9 +579,6 @@
 <div class="relative h-full w-full">
 	<div bind:this={container} class="h-full w-full"></div>
 
-	<!-- Citymapper-style centre cursor: a fixed crosshair over the exact viewport
-	     centre while the map pans underneath (Stops view only; hidden in the
-	     Routes view and in stop-focus mode). -->
 	{#if view === 'stops' && !focus}
 		<div
 			class="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 -translate-y-1/2 {dragging
@@ -650,8 +587,7 @@
 			style="top: {(100 - coveredPct) / 2}%"
 			aria-hidden="true"
 		>
-			<!-- Bare 4-line reticle; the halo stroke (bg token) keeps it readable
-			     on any basemap without a backing puck. -->
+			<!-- Halo stroke keeps the reticle readable on any basemap. -->
 			<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke-linecap="round">
 				<path
 					d="M12 2v6M12 16v6M2 12h6M16 12h6"

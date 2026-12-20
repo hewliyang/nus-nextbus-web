@@ -2,7 +2,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Switch from '$lib/components/Switch.svelte';
 	import { routeColor, routeTextColor } from '$lib/routes';
-	import { setPref, applyUiSize, UI_SIZES } from '$lib/prefs';
+	import { setPref, clearPref, applyUiSize, UI_SIZES } from '$lib/prefs';
 	import { invalidate } from '$app/navigation';
 	import { page } from '$app/stores';
 
@@ -29,6 +29,7 @@
 	async function toggleLocation() {
 		locOn = !locOn;
 		setPref('locpref', locOn ? 'on' : 'off');
+		if (!locOn) clearPref('lastloc');
 		if (locOn && navigator.geolocation) {
 			// Surface the browser permission prompt right away so the choice is
 			// effective by the time the user returns to the map.
@@ -41,12 +42,13 @@
 		await invalidate('app:prefs');
 	}
 
-	// Sample arrivals for the size preview — static, no polling.
 	const sampleRows = [
 		{ route: 'D2', dest: 'COM 3', eta: '4, 12' },
 		{ route: 'A1', dest: 'Kent Ridge Bus Terminal', eta: '7, 15' }
 	];
 </script>
+
+<svelte:head><title>Settings · NUS NextBus</title></svelte:head>
 
 <section class="fade-up space-y-3">
 	<a
@@ -55,22 +57,22 @@
 	>
 		<Icon name="arrow-left" size={15} /> Home
 	</a>
+	<h1 class="sr-only">Settings</h1>
 
-	<!-- Appearance -->
 	<div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
 		<h2
-			class="border-b border-border px-3 py-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted"
+			class="border-b border-border px-3 py-2 text-[0.6875rem] font-semibold text-muted"
 		>
 			Appearance
 		</h2>
 
-		<div class="flex min-h-10 items-center justify-between gap-3 border-b border-border px-3 py-1.5">
+		<label class="flex min-h-10 cursor-pointer items-center justify-between gap-3 border-b border-border px-3 py-1.5">
 			<span class="flex items-center gap-2.5 text-[0.875rem] font-medium text-ink">
 				<span class="text-muted"><Icon name={themeDark ? 'moon' : 'sun'} size={17} /></span>
 				Dark mode
 			</span>
-			<Switch checked={themeDark} label="Dark mode" onToggle={toggleTheme} />
-		</div>
+			<Switch checked={themeDark} onToggle={toggleTheme} />
+		</label>
 
 		<div class="space-y-2.5 px-3 py-2.5">
 			<div class="flex items-center justify-between gap-3">
@@ -98,7 +100,6 @@
 				</div>
 			</div>
 
-			<!-- static preview card (the whole app rescales live as you tap +/-) -->
 			<div class="overflow-hidden rounded-xl border border-border bg-bg" aria-hidden="true">
 				<div class="flex min-h-10 items-center gap-2.5 border-b border-border px-3 py-1">
 					<span class="shrink-0 text-accent"><Icon name="bus" size={17} /></span>
@@ -129,20 +130,19 @@
 		</div>
 	</div>
 
-	<!-- Location -->
 	<div class="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
 		<h2
-			class="border-b border-border px-3 py-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-muted"
+			class="border-b border-border px-3 py-2 text-[0.6875rem] font-semibold text-muted"
 		>
 			Location
 		</h2>
-		<div class="flex min-h-10 items-center justify-between gap-3 px-3 py-1.5">
+		<label class="flex min-h-10 cursor-pointer items-center justify-between gap-3 px-3 py-1.5">
 			<span class="flex items-center gap-2.5 text-[0.875rem] font-medium text-ink">
 				<span class="text-muted"><Icon name="pin" size={17} /></span>
 				Enable location
 			</span>
-			<Switch checked={locOn} label="Enable location" onToggle={toggleLocation} />
-		</div>
+			<Switch checked={locOn} onToggle={toggleLocation} />
+		</label>
 		<p class="border-t border-border px-3 py-1.5 text-[0.6875rem] leading-relaxed text-muted">
 			Sorts the home screen by the stops nearest to you. Remembered on this device; your browser may
 			still ask for permission.

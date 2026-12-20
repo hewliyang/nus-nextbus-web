@@ -20,7 +20,8 @@ function shuttleToTiming(shuttle: Shuttle): Timing {
 
 export async function fetchBasicStopTimings(stop: string): Promise<StopResult> {
 	const result = await busProxy<ShuttleServiceData>('shuttle-service', { busstopname: stop });
-	if (!result?.shuttles) throw new Error(`shuttle-service error: ${JSON.stringify(result).slice(0, 120)}`);
+	if (!result?.shuttles)
+		throw new Error(`shuttle-service error: ${JSON.stringify(result).slice(0, 120)}`);
 
 	return {
 		etas: {
@@ -33,10 +34,28 @@ export async function fetchBasicStopTimings(stop: string): Promise<StopResult> {
 	};
 }
 
-export async function fetchStopTimings(stop: string): Promise<StopResult> {
+// Home SSR and /api/stop both ask for the same few stops; share one upstream
+// round-trip per stop per CACHE_MS (and dedupe concurrent requests) per instance.
+const CACHE_MS = 10_000;
+const cache = new Map<string, { at: number; result: Promise<StopResult> }>();
+
+export function fetchStopTimings(stop: string): Promise<StopResult> {
+	const hit = cache.get(stop);
+	if (hit && Date.now() - hit.at < CACHE_MS) return hit.result;
+	const result = fetchStopTimingsUncached(stop);
+	cache.set(stop, { at: Date.now(), result });
+	result.catch(() => cache.delete(stop));
+	return result;
+}
+
+async function fetchStopTimingsUncached(stop: string): Promise<StopResult> {
 	const basic = await fetchBasicStopTimings(stop);
 	const { etas } = basic;
-	const routes = [...new Set(etas.timings.filter((timing) => !timing.name.startsWith('PUB')).map((timing) => timing.name))];
+	const routes = [
+		...new Set(
+			etas.timings.filter((timing) => !timing.name.startsWith('PUB')).map((timing) => timing.name)
+		)
+	];
 	const active = await Promise.all(
 		routes.map(async (route): Promise<ActiveBus[]> => {
 			const res = await busProxy<ActiveBusData>('active-bus', { route_code: route });

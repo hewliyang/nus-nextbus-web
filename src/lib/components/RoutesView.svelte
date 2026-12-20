@@ -20,20 +20,15 @@
 	const schedule = $derived(schedules[selected]);
 	const color = $derived(routeColor(selected));
 
-	// Rail state: with a highlighted stop, everything before it dims and the
-	// rail lights up in the route colour from that stop onward; without one,
-	// the whole rail is coloured.
 	const currentIdx = $derived(current ? stops.findIndex((s) => s.code === current) : -1);
 	const hasCurrent = $derived(currentIdx >= 0);
 	const segColor = (i: number) => (!hasCurrent || i >= currentIdx ? color : 'var(--border-strong)');
 
-	// Bring the highlighted stop into view when landing from a deep link.
 	let rowEls: HTMLElement[] = [];
 	$effect(() => {
 		if (currentIdx >= 0) rowEls[currentIdx]?.scrollIntoView({ block: 'center', inline: 'nearest' });
 	});
 
-	// Footnote: call out no-service days and terminal/notes, when present.
 	const footnote = $derived.by(() => {
 		if (!schedule) return '';
 		const noServiceDays: string[] = [];
@@ -48,7 +43,6 @@
 </script>
 
 <div class="space-y-4">
-	<!-- route chips (alphabetical, wrapping) -->
 	<div class="flex flex-wrap gap-2">
 		{#each routeOptions as key}
 			{@const active = key === selected}
@@ -64,10 +58,9 @@
 		{/each}
 	</div>
 
-	<!-- stop list (terminal → terminal) threaded by the route-coloured rail -->
 	<div class="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
 		<div class="border-b border-border px-3.5 py-2.5">
-			<h2 class="text-xs font-semibold uppercase tracking-wide text-muted">{uniqueStops} stops</h2>
+			<h2 class="text-xs font-semibold text-muted">{uniqueStops} stops</h2>
 		</div>
 		<ul>
 			{#each stops as stop, i (`${stop.code}-${stop.seq}`)}
@@ -79,7 +72,6 @@
 						class="flex items-center gap-3 px-3.5 transition-colors hover:bg-surface-2"
 						aria-current={isCurrent ? 'true' : undefined}
 					>
-						<!-- rail column: line segments meet edge-to-edge across rows -->
 						<span
 							class="relative flex w-5 shrink-0 items-center justify-center self-stretch"
 							aria-hidden="true"
@@ -112,7 +104,7 @@
 						</span>
 						{#if isCurrent}
 							<span
-								class="shrink-0 rounded-full px-2 py-0.5 text-[0.5625rem] font-semibold uppercase tracking-wide"
+								class="shrink-0 rounded-full px-2 py-0.5 text-[0.5625rem] font-semibold"
 								style="background: {color}; color: {routeTextColor(selected)}">Here</span
 							>
 						{/if}
@@ -123,14 +115,13 @@
 		</ul>
 	</div>
 
-	<!-- first / last bus (hidden when no schedule data for this route) -->
 	{#if schedule}
 		<div class="overflow-hidden rounded-2xl border border-border bg-surface shadow-card">
 			<div class="overflow-x-auto">
 				<table class="w-full whitespace-nowrap text-[0.8125rem]">
 					<thead>
-						<tr class="border-b border-border text-xs uppercase tracking-wide text-muted">
-							<th class="px-3.5 py-2 text-left font-semibold" aria-label="Service"></th>
+						<tr class="border-b border-border text-xs text-muted">
+							<th class="px-3.5 py-2 text-left font-semibold"><span class="sr-only">Service</span></th>
 							<th class="px-2.5 py-2 text-right font-semibold">Weekdays</th>
 							<th class="px-2.5 py-2 text-right font-semibold">Sat</th>
 							<th class="px-2.5 py-2 text-right font-semibold">Sun & PH</th>

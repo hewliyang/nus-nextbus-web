@@ -22,7 +22,7 @@ export default {
 				bad: 'var(--bad)'
 			},
 			fontFamily: {
-				sans: ['Inter Variable', 'Inter', 'system-ui', 'sans-serif'],
+				sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
 				mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
 			},
 			boxShadow: {

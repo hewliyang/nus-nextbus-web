@@ -1,3 +1,4 @@
+@layer ui-sdk;
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -15,7 +16,7 @@
 	--border-strong: oklch(0.86 0.012 255);
 	--ink: oklch(0.27 0.03 262);
 	--ink-soft: oklch(0.44 0.022 260);
-	--muted: oklch(0.6 0.018 258);
+	--muted: oklch(0.5 0.02 258);
 	--accent: oklch(0.55 0.17 262);
 	--accent-soft: oklch(0.95 0.03 262);
 	--accent-fg: oklch(0.99 0.005 262);
@@ -25,7 +26,6 @@
 	--bad: oklch(0.6 0.2 25);
 
 	--shadow: 0 1px 2px oklch(0.4 0.03 262 / 0.06), 0 8px 24px -12px oklch(0.4 0.03 262 / 0.18);
-	--map-style: 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json';
 }
 
 [data-theme='dark'] {
@@ -36,7 +36,7 @@
 	--border-strong: oklch(0.4 0.02 262);
 	--ink: oklch(0.94 0.008 262);
 	--ink-soft: oklch(0.78 0.012 262);
-	--muted: oklch(0.64 0.015 262);
+	--muted: oklch(0.7 0.015 262);
 	--accent: oklch(0.7 0.15 262);
 	--accent-soft: oklch(0.32 0.05 262);
 	--accent-fg: oklch(0.16 0.02 262);
@@ -46,7 +46,6 @@
 	--bad: oklch(0.7 0.18 25);
 
 	--shadow: 0 1px 2px oklch(0 0 0 / 0.4), 0 12px 30px -14px oklch(0 0 0 / 0.6);
-	--map-style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
 }
 
 html {
@@ -89,10 +88,6 @@ html[data-uisize='4'] .ui-opt {
 html,
 body {
 	touch-action: pan-x pan-y;
-}
-
-body {
-	font-feature-settings: 'cv05', 'cv08', 'ss01';
 }
 
 ::selection {

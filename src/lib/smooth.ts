@@ -1,18 +1,6 @@
-// Turns a dense, angular road polyline into a smooth curve at a zoom-dependent
-// level of detail.
-//
-// maplibre can only stroke straight-segment LineStrings, so "bezier" here means:
-// thin the polyline down to a few control points (Douglas–Peucker), run a
-// centripetal Catmull–Rom spline — equivalent to a chain of cubic Béziers whose
-// handles are collinear through every control point, so the curve is
-// tangent-continuous and never shows a corner at a joint — back through those
-// points, and re-sample it densely enough that the drawn chords preserve that
-// smoothness.
-//
-// All tolerances are constant in *screen pixels*, so they scale with zoom:
-// zoomed out the control budget collapses to just enough points to roughly map
-// the road direction (maximally smooth); zoomed in it keeps every raw vertex so
-// the line hugs the actual carriageway.
+// maplibre only strokes straight segments, so curves are drawn by thinning to
+// control points, fitting a spline and re-sampling densely. Tolerances are in
+// screen pixels so detail scales with zoom.
 
 type Pt = [number, number];
 
@@ -21,13 +9,9 @@ function degPerPx(zoom: number): number {
 	return 360 / (512 * 2 ** zoom);
 }
 
-// Control-point thinning budget (screen px) per zoom bucket. Grows aggressively
-// as you zoom out: at z13–15 only the road direction survives; at z17+ the
-// full raw trace is kept. Values tuned visually against the A1 mockups in
-// claude-mockups/.
+// Control-point budget (screen px) per zoom bucket; values tuned visually.
 const CTRL_PX: Record<number, number> = { 13: 24, 14: 16, 15: 10, 16: 6, 17: 3, 18: 3 };
 
-/** Zoom buckets the smoothing is computed at — callers cache per bucket. */
 export const LOD_MIN = 13;
 export const LOD_MAX = 18;
 
@@ -35,7 +19,6 @@ export function lodBucket(zoom: number): number {
 	return Math.max(LOD_MIN, Math.min(LOD_MAX, Math.round(zoom)));
 }
 
-// Perpendicular distance from `p` to the segment a→b, in coordinate units.
 function segDist(p: Pt, a: Pt, b: Pt): number {
 	const dx = b[0] - a[0];
 	const dy = b[1] - a[1];
@@ -52,11 +35,7 @@ function segDist(p: Pt, a: Pt, b: Pt): number {
 	return Math.hypot(p[0] - cx, p[1] - cy);
 }
 
-/**
- * Douglas–Peucker: drop points that lie within `tol` (in lng/lat degrees) of the
- * line kept so far. Reducing the control-point count is what lets the spline read
- * smooth rather than tracing every wobble of the raw road trace.
- */
+/** Douglas–Peucker; `tol` is in lng/lat degrees. */
 export function simplify(points: Pt[], tol: number): Pt[] {
 	if (points.length <= 2) return points.slice();
 	const keep = new Array(points.length).fill(false);
@@ -81,14 +60,8 @@ export function simplify(points: Pt[], tol: number): Pt[] {
 	return points.filter((_, i) => keep[i]);
 }
 
-/**
- * Centripetal Catmull–Rom spline through `points`, sampled adaptively: roughly
- * one sample every `step` degrees along each span (capped at 96 so degenerate
- * spans stay bounded). The centripetal parameterisation guarantees no cusps or
- * self-intersections, and tangent continuity at every control point means the
- * only way a joint can read as a corner is under-sampling — hence the caller
- * passes a fine, zoom-scaled `step`.
- */
+/** Samples every ~`step` degrees (max 96 per span); under-sampling is the only
+ *  way a joint can read as a corner, so pass a fine, zoom-scaled `step`. */
 export function catmullRom(points: Pt[], step: number): Pt[] {
 	if (points.length <= 2) return points.slice();
 	const out: Pt[] = [points[0]];
@@ -132,22 +105,13 @@ export function catmullRom(points: Pt[], step: number): Pt[] {
 	return out;
 }
 
-/**
- * Smooth a raw road polyline for drawing at a given zoom, in three passes:
- *   1. thin the trace to control points (`CTRL_PX[bucket]` screen px) — the
- *      zoomed-out budgets keep only enough points to roughly map the road
- *      direction, which is what makes the far view read as flowing arcs;
- *   2. run the centripetal Catmull–Rom spline through them, sampled every 4px;
- *   3. thin the dense samples back down at 0.25px — sub-pixel, so it sheds
- *      redundant points on straights without re-introducing visible chords.
- */
+/** The final 0.25px pass is sub-pixel: it sheds points on straights without
+ *  re-introducing visible chords. */
 export function smoothLine(points: Pt[], zoom: number): Pt[] {
 	if (points.length <= 2) return points.slice();
 	const bucket = lodBucket(zoom);
 	const d = degPerPx(bucket);
-	// Control budget one level finer than the on-screen bucket (z13 draws with
-	// z14's control points, and so on) — the absolute tolerance comes from the
-	// finer bucket so the control-point count matches it exactly.
+	// Control budget is one bucket finer than the drawn zoom.
 	const fine = Math.min(bucket + 1, LOD_MAX);
 	const ctrl = simplify(points, (CTRL_PX[fine] ?? 3) * degPerPx(fine));
 	return simplify(catmullRom(ctrl, 4 * d), 0.25 * d);

@@ -1,17 +1,49 @@
 import type { BusStopTiming } from '$lib/types';
 
-type StopResponse = { etas: BusStopTiming; degraded: boolean };
+export type StopResponse = { etas: BusStopTiming; degraded: boolean };
 const POLL_MS = 20_000;
+// Server-rendered arrivals younger than this aren't refetched on mount.
+const FRESH_MS = 15_000;
+
+// Requests in flight across all stops, so the map can wait for arrivals first.
+let inflight = 0;
+const idleWaiters = new Set<() => void>();
+
+/**
+ * Resolves once no arrivals request is in flight (or after maxWaitMs). Waits one
+ * macrotask first so sibling components' mount effects can start their fetches.
+ */
+export function timingsIdle(maxWaitMs: number): Promise<void> {
+	return new Promise((resolve) => {
+		setTimeout(() => {
+			if (inflight === 0) return resolve();
+			const done = () => {
+				idleWaiters.delete(done);
+				clearTimeout(timer);
+				resolve();
+			};
+			const timer = setTimeout(done, maxWaitMs);
+			idleWaiters.add(done);
+		}, 0);
+	});
+}
+
+// `refreshing` remembers the previous outcome so a retry after a failure keeps
+// reporting it until the retry lands.
+export type TimingsStatus =
+	| { kind: 'loading' }
+	| { kind: 'ready' }
+	| { kind: 'refreshing'; after: 'ready' | 'error' }
+	| { kind: 'error' };
 
 export class StopTimingsState {
 	data = $state<StopResponse | null>(null);
-	loading = $state(true);
-	refreshing = $state(false);
-	failed = $state(false);
+	status = $state<TimingsStatus>({ kind: 'loading' });
 	readonly code: string;
 
 	#subscribers = 0;
 	#request: Promise<void> | null = null;
+	#fetchedAt = 0;
 
 	constructor(code: string) {
 		this.code = code;
@@ -19,6 +51,33 @@ export class StopTimingsState {
 
 	get active(): boolean {
 		return this.#subscribers > 0;
+	}
+
+	get loading(): boolean {
+		return this.status.kind === 'loading';
+	}
+
+	get refreshing(): boolean {
+		return this.status.kind === 'loading' || this.status.kind === 'refreshing';
+	}
+
+	get failed(): boolean {
+		return (
+			this.status.kind === 'error' ||
+			(this.status.kind === 'refreshing' && this.status.after === 'error')
+		);
+	}
+
+	get fresh(): boolean {
+		return Date.now() - this.#fetchedAt < FRESH_MS;
+	}
+
+	/** Adopt server-rendered arrivals so the first paint has them and mount skips a refetch. */
+	seed(result: StopResponse): void {
+		if (this.data) return;
+		this.data = result;
+		this.status = { kind: 'ready' };
+		this.#fetchedAt = Date.now();
 	}
 
 	acquire(): () => void {
@@ -32,19 +91,23 @@ export class StopTimingsState {
 
 	refresh(): Promise<void> {
 		if (this.#request) return this.#request;
-		this.refreshing = true;
+		if (this.status.kind !== 'loading') {
+			this.status = { kind: 'refreshing', after: this.failed ? 'error' : 'ready' };
+		}
+		inflight += 1;
 		this.#request = (async () => {
 			try {
 				const response = await fetch(`/api/stop/${encodeURIComponent(this.code)}`);
 				if (!response.ok) throw new Error(`Stop timings request failed: ${response.status}`);
 				this.data = await response.json();
-				this.failed = false;
+				this.#fetchedAt = Date.now();
+				this.status = { kind: 'ready' };
 			} catch {
-				this.failed = true;
+				this.status = { kind: 'error' };
 			} finally {
-				this.loading = false;
-				this.refreshing = false;
 				this.#request = null;
+				inflight -= 1;
+				if (inflight === 0) for (const done of [...idleWaiters]) done();
 			}
 		})();
 		return this.#request;
@@ -66,7 +129,7 @@ class StopTimingsPolling {
 	}
 
 	activate(state: StopTimingsState): void {
-		void state.refresh();
+		if (!state.fresh) void state.refresh();
 		if (this.#timer === null) this.#timer = setInterval(() => this.#refreshActive(), POLL_MS);
 		if (!this.#listening) {
 			document.addEventListener('visibilitychange', this.#onVisibilityChange);

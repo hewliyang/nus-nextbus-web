@@ -8,10 +8,8 @@
 
 	const bookmarks = $derived(($page.data.bookmarks ?? []) as Bookmark[]);
 
-	// Optimistic removal: hide the card instantly, then reconcile with the
-	// layout's cookie-derived list via invalidate('app:bookmarks') — never
-	// invalidateAll(), which would re-run every load function. On failure the
-	// id is dropped from `removed` so the card comes back.
+	// Reconcile via invalidate('app:bookmarks'): invalidateAll() would re-run every load.
+	// On failure the id leaves `removed` so the card comes back.
 	let removed = $state<string[]>([]);
 	const visible = $derived(bookmarks.filter((b) => !removed.includes(b.name)));
 	const removeSubmit =
@@ -27,6 +25,8 @@
 		};
 </script>
 
+<svelte:head><title>Starred stops · NUS NextBus</title></svelte:head>
+
 <section class="fade-up space-y-4">
 	<a
 		href="/"
@@ -34,6 +34,7 @@
 	>
 		<Icon name="arrow-left" size={15} /> Home
 	</a>
+	<h1 class="sr-only">Starred stops</h1>
 
 	{#if visible.length > 0}
 		<div class="space-y-2.5">

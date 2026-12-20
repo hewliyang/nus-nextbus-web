@@ -9,7 +9,8 @@
 		routesServingStop
 	} from '$lib/routes';
 	import type { Snippet } from 'svelte';
-	import { stopTimingsState } from '$lib/stop-timings.svelte';
+	import { untrack } from 'svelte';
+	import { stopTimingsState, type StopResponse } from '$lib/stop-timings.svelte';
 	import {
 		arrivalMinutes,
 		dedupeTerminalVariants,
@@ -22,13 +23,22 @@
 		caption: string;
 		/** Optional extra header control (e.g. a delete button on Starred). */
 		extra?: Snippet;
+		/** Server-rendered arrivals, so the card paints with timings before any JS fetch. */
+		initial?: StopResponse;
 	}
-	let { code, caption, extra }: Props = $props();
+	let { code, caption, extra, initial }: Props = $props();
 
 	const arrivals = $derived(stopTimingsState(code));
-	$effect(() => arrivals.acquire());
+	// Adopt server-rendered arrivals before subscribing so mount skips a refetch.
+	// (Effects never run during SSR, so the module-level store isn't touched there.)
+	$effect(() => {
+		if (initial) untrack(() => arrivals.seed(initial));
+		return arrivals.acquire();
+	});
 
-	const timings = $derived(arrivals.data?.etas.timings ?? []);
+	const current = $derived(arrivals.data ?? initial ?? null);
+	const loading = $derived(!current && arrivals.loading);
+	const timings = $derived(current?.etas.timings ?? []);
 	const live = $derived(
 		dedupeTerminalVariants(timings)
 			.filter((timing) => hasArrival(timing.arrivalTime) || hasArrival(timing.nextArrivalTime))
@@ -78,26 +88,23 @@
 						>
 							{label}
 						</span>
-						<span class="min-w-0 flex-1 truncate text-xs text-ink-soft"
-							>{routeTerminal(rt)}</span
-						>
+						<span class="min-w-0 flex-1 truncate text-xs text-ink-soft">{routeTerminal(rt)}</span>
 						<span class="shrink-0 whitespace-nowrap text-right">
-							<span class="text-[0.875rem] font-semibold tabular-nums text-ink"
-								>{pair.value}</span
-							>
-							{#if pair.unit}<span class="ml-1 text-[0.6875rem] font-medium text-muted"
-									>min</span
+							<span class="text-[0.875rem] font-semibold tabular-nums text-ink">{pair.value}</span>
+							{#if pair.unit}<span class="ml-1 text-[0.6875rem] font-medium text-muted">min</span
 								>{/if}
 						</span>
 					</a>
 				</li>
 			{/each}
 		</ul>
-	{:else if arrivals.loading}
+	{:else if loading}
 		<ul aria-label="Loading arrivals" aria-busy="true">
 			{#each servingRoutes as name (name)}
 				{@const label = isPublic(name) ? name.slice(4) : name}
-				<li class="flex min-h-10 items-center gap-2.5 border-b border-border px-3 py-1 last:border-0">
+				<li
+					class="flex min-h-10 items-center gap-2.5 border-b border-border px-3 py-1 last:border-0"
+				>
 					<span
 						class="grid h-6 min-w-[1.75rem] shrink-0 place-items-center rounded-md px-1 font-mono text-[0.6875rem] font-bold"
 						style="background: {routeColor(name)}; color: {routeTextColor(name)}"

@@ -37,7 +37,9 @@
   },
   "type": "module",
   "dependencies": {
-    "@fontsource-variable/inter": "^5.0.16",
+    "@lucide/svelte": "^1.94.0",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/svelte": "0.1.0-beta.26",
     "@upstash/redis": "^1.38.4",
     "maplibre-gl": "^5.24.0"
   }

@@ -7,21 +7,36 @@ import type { RouteStop } from '$lib/types';
 // scripts/fetch_route_shapes.py (re-run it when routes/stops change).
 const routeShapes = routeShapesJson as unknown as Record<string, [number, number][]>;
 
-const ROUTE_COLORS: Record<string, { bg: string; fg: string }> = {
-	A1: { bg: '#FB0101', fg: '#FFFFFF' },
-	A2: { bg: '#E3CF0E', fg: '#000000' },
-	D1: { bg: '#C77DE0', fg: '#FFFFFF' },
-	D2: { bg: '#6E1D72', fg: '#FFFFFF' },
-	K: { bg: '#33599C', fg: '#FFFFFF' },
-	E: { bg: '#02B050', fg: '#FFFFFF' },
-	BTC: { bg: '#EF8135', fg: '#FFFFFF' },
-	L: { bg: '#BFBFBF', fg: '#000000' },
-	R1: { bg: '#EE8136', fg: '#FFFFFF' },
-	R2: { bg: '#008000', fg: '#FFFFFF' },
-	P: { bg: '#BEBEBE', fg: '#000000' }
+const ROUTE_BG: Record<string, string> = {
+	A1: '#FB0101',
+	A2: '#E3CF0E',
+	D1: '#C77DE0',
+	D2: '#6E1D72',
+	K: '#33599C',
+	E: '#02B050',
+	BTC: '#EF8135',
+	L: '#BFBFBF',
+	R1: '#EE8136',
+	R2: '#008000',
+	P: '#BEBEBE'
 };
 
-const FALLBACK = { bg: '#5566c4', fg: '#FFFFFF' };
+const FALLBACK = '#5566c4';
+
+function luminance(hex: string): number {
+	const [r, g, b] = [1, 3, 5].map((i) => {
+		const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	});
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// Badge text is whichever of black/white contrasts more with the official
+// route colour, so every badge clears WCAG AA.
+const textOn = (bg: string) => {
+	const l = luminance(bg);
+	return (l + 0.05) / 0.05 > 1.05 / (l + 0.05) ? '#000000' : '#FFFFFF';
+};
 
 export function baseRoute(name: string): string {
 	return name
@@ -31,11 +46,11 @@ export function baseRoute(name: string): string {
 }
 
 export function routeColor(name: string): string {
-	return (ROUTE_COLORS[baseRoute(name)] ?? FALLBACK).bg;
+	return ROUTE_BG[baseRoute(name)] ?? FALLBACK;
 }
 
 export function routeTextColor(name: string): string {
-	return (ROUTE_COLORS[baseRoute(name)] ?? FALLBACK).fg;
+	return textOn(routeColor(name));
 }
 
 export function isPublic(name: string): boolean {
@@ -70,18 +85,10 @@ export function routeLine(route: string): [number, number][] {
 	return pts;
 }
 
-// Smoothed shapes are memoised per (route, zoom bucket) — the spline is
-// deterministic and gets asked for on every map render (line, arrows, bounds).
+// Memoised per (route, zoom bucket): requested on every map render.
 const smoothCache = new Map<string, [number, number][]>();
 
-/**
- * The route's drawable polyline at a given map zoom: the dense road-following
- * shape when one was generated, else the straight stop-to-stop chain as a
- * fallback. The result is run through a zoom-adaptive centripetal Catmull–Rom
- * spline (see `smoothLine`): zoomed out it collapses to a few control points
- * that roughly map the road direction (maximally smooth); zoomed in it keeps
- * the full trace so the line hugs the actual carriageway.
- */
+/** Falls back to the straight stop-to-stop chain when no road shape was generated. */
 export function routeShape(route: string, zoom = 16): [number, number][] {
 	const key = `${route}@${lodBucket(zoom)}`;
 	const cached = smoothCache.get(key);
@@ -113,7 +120,6 @@ export function routeStops(route: string): MapStop[] {
 
 export const NUS_CENTER: [number, number] = [103.7764, 1.2966];
 
-/** Routes sorted alphabetically — used for the Routes-view chips. */
 export const routeKeysSorted = [...routeKeys].sort();
 
 /** The final regular stop, excluding the seq:32767 loop-back sentinel. */

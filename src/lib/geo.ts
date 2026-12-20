@@ -4,11 +4,7 @@ import type { SearchStop } from '$lib/types';
 
 export type NearbyStop = SearchStop & { distanceM: number };
 
-/**
- * Stops ranked by distance from a given coordinate (nearest first).
- * Pure + synchronous — `stops` is static JSON, so this runs client-side
- * off the user's GPS fix without any network call.
- */
+/** Pure + synchronous: `stops` is static JSON, so ranking off a GPS fix needs no network call. */
 export function nearestStops(lat: number, lng: number, n?: number): NearbyStop[] {
 	const ranked = stops
 		.map((s) => ({ ...s, distanceM: getDistance(s.latitude, s.longitude, lat, lng) }))
